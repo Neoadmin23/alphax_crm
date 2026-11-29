@@ -1,0 +1,72 @@
+{
+ "actions": [],
+ "creation": "2026-11-29 11:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "istable": 1,
+ "field_order": [
+  "participant",
+  "email",
+  "joined_at",
+  "left_at",
+  "minutes",
+  "is_internal"
+ ],
+ "fields": [
+  {
+   "fieldname": "participant",
+   "fieldtype": "Data",
+   "label": "Participant",
+   "in_list_view": 1,
+   "columns": 3
+  },
+  {
+   "fieldname": "email",
+   "fieldtype": "Data",
+   "label": "Email",
+   "options": "Email",
+   "in_list_view": 1,
+   "columns": 3
+  },
+  {
+   "fieldname": "joined_at",
+   "fieldtype": "Datetime",
+   "label": "Joined",
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "left_at",
+   "fieldtype": "Datetime",
+   "label": "Left",
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "minutes",
+   "fieldtype": "Int",
+   "label": "Minutes",
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "is_internal",
+   "fieldtype": "Check",
+   "label": "Colleague",
+   "in_list_view": 1,
+   "columns": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-11-29 11:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "AlphaX CRM",
+ "name": "AlphaX Meeting Attendance",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
