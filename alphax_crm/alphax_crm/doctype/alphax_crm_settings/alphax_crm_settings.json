@@ -111,6 +111,24 @@
   "stale_action",
   "reassign_pool",
   "stale_batch_size",
+  "process_stage_section",
+  "process_stage_guard_enabled",
+  "process_stage_quotation_accepts",
+  "process_stage_msg_quotation_en",
+  "process_stage_msg_quotation_ar",
+  "process_stage_col",
+  "process_stage_preview",
+  "process_stage_msg_lost_quotation_en",
+  "process_stage_msg_lost_quotation_ar",
+  "schedule_section",
+  "schedule_book_next_dates",
+  "schedule_default_platform",
+  "schedule_default_duration",
+  "schedule_remind_lead_owner",
+  "schedule_invite_by_default",
+  "schedule_col",
+  "schedule_meeting_connections",
+  "schedule_default_reminders",
   "tab_quotation",
   "wf_section",
   "approver_role",
@@ -221,6 +239,10 @@
   "sales_analytics_section_col",
   "dashboard_default_range_days",
   "report_fields_section",
+  "report_scope_status",
+  "report_scope_col",
+  "report_scope_dates",
+  "report_fields_section_table",
   "monitor_fields",
   "dimensions_section",
   "sync_accounting_dimensions",
@@ -854,6 +876,118 @@
    "fieldname": "stale_batch_size",
    "fieldtype": "Int",
    "label": "Scan Batch Size"
+  },
+  {
+   "fieldname": "process_stage_section",
+   "fieldtype": "Section Break",
+   "label": "4.6  Process-Controlled Stages (Quotation / Lost Quotation)",
+   "collapsible": 0,
+   "description": "\"Quotation\" is set automatically when a quotation for the Lead is submitted, and \"Lost Quotation\" when a quotation is confirmed Lost (AlphaX AI → Confirm Lost Quotation, or Set as Lost on the quotation). When a user picks either stage by hand (Lead Stage, Lead Status, list edit, Kanban, AI suggestion), the messages below are shown in both languages and the change is refused. Leave a message blank to use the built-in text. You can use {{ lead }}, {{ lead_name }} and {{ stage }}."
+  },
+  {
+   "default": "1",
+   "fieldname": "process_stage_guard_enabled",
+   "fieldtype": "Check",
+   "label": "Allow These Stages Only Through the Process"
+  },
+  {
+   "default": "Submitted quotation",
+   "depends_on": "process_stage_guard_enabled",
+   "fieldname": "process_stage_quotation_accepts",
+   "fieldtype": "Select",
+   "label": "Manual \"Quotation\" Stage Needs",
+   "options": "Submitted quotation\nDraft or submitted quotation",
+   "description": "A user may still pick \"Quotation\" by hand (for example back from Postponed) when the Lead already has a linked quotation of this kind."
+  },
+  {
+   "depends_on": "process_stage_guard_enabled",
+   "fieldname": "process_stage_msg_quotation_en",
+   "fieldtype": "Small Text",
+   "label": "Message: Quotation Picked Without a Quotation (English)"
+  },
+  {
+   "depends_on": "process_stage_guard_enabled",
+   "fieldname": "process_stage_msg_quotation_ar",
+   "fieldtype": "Small Text",
+   "label": "Message: Quotation Picked Without a Quotation (Arabic)"
+  },
+  {
+   "fieldname": "process_stage_col",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "process_stage_preview",
+   "fieldtype": "Button",
+   "label": "Preview Messages",
+   "depends_on": "process_stage_guard_enabled"
+  },
+  {
+   "depends_on": "process_stage_guard_enabled",
+   "fieldname": "process_stage_msg_lost_quotation_en",
+   "fieldtype": "Small Text",
+   "label": "Message: Lost Quotation Picked by Hand (English)"
+  },
+  {
+   "depends_on": "process_stage_guard_enabled",
+   "fieldname": "process_stage_msg_lost_quotation_ar",
+   "fieldtype": "Small Text",
+   "label": "Message: Lost Quotation Picked by Hand (Arabic)"
+  },
+  {
+   "fieldname": "schedule_section",
+   "fieldtype": "Section Break",
+   "label": "4.7  Follow-ups & Reminders",
+   "description": "Every follow-up lives on its Lead (Activities tab → Follow-ups). A next follow-up date is booked as a scheduled follow-up, and every scheduled follow-up reminds the organizer, the Lead Owner and internal attendees: a pop-up inside the ERP and/or an email, at the times below (each follow-up can change its own list)."
+  },
+  {
+   "default": "1",
+   "fieldname": "schedule_book_next_dates",
+   "fieldtype": "Check",
+   "label": "Book Every Next Follow-up Date With Reminders",
+   "description": "When a follow-up is logged with a next date, it is booked as a scheduled follow-up (date, time, via) with the default reminders."
+  },
+  {
+   "default": "Microsoft Teams",
+   "fieldname": "schedule_default_platform",
+   "fieldtype": "Select",
+   "label": "Default Platform",
+   "options": "Call\nMicrosoft Teams\nZoom\nGoogle Meet\nWebex\nWhatsApp\nEmail\nOn-site Visit\nOther"
+  },
+  {
+   "default": "30",
+   "fieldname": "schedule_default_duration",
+   "fieldtype": "Int",
+   "label": "Default Duration (minutes)",
+   "non_negative": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "schedule_remind_lead_owner",
+   "fieldtype": "Check",
+   "label": "Remind the Lead Owner Too"
+  },
+  {
+   "default": "0",
+   "fieldname": "schedule_invite_by_default",
+   "fieldtype": "Check",
+   "label": "Tick \"Email the Invitation\" by Default"
+  },
+  {
+   "fieldname": "schedule_col",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "schedule_meeting_connections",
+   "fieldtype": "Button",
+   "label": "Meeting Connections (Teams, Zoom, Google Meet, Webex)",
+   "description": "Connect a platform once and scheduled follow-ups via it create the real meeting and join link automatically."
+  },
+  {
+   "fieldname": "schedule_default_reminders",
+   "fieldtype": "Table",
+   "label": "Default Reminders",
+   "options": "AlphaX Follow-up Reminder Rule",
+   "description": "Blank = 15 minutes before (pop-up + email) and 1 day before (email)."
   },
   {
    "fieldname": "tab_quotation",
@@ -1519,15 +1653,35 @@
    "label": "Dashboard Default Date Range (days)"
   },
   {
-   "description": "Add extra fields (e.g. dimensions like Cost Center / Business Unit, or Territory) to show as columns and be available as filters in the Activity Monitor reports — no code needed.",
+   "description": "Every AlphaX CRM report gets the same extra filters after its own: Lead Stage, Lead Status, the report document's Status (Opportunity / Quotation reports), Date Based On + From / To, and the fields in the table below marked Available as Filter. Lead filters also narrow Opportunity, Quotation and follow-up reports through the Lead each record came from.",
    "fieldname": "report_fields_section",
    "fieldtype": "Section Break",
-   "label": "9.2  Report Fields & Filters"
+   "label": "9.2  Report Filters & Fields"
+  },
+  {
+   "default": "1",
+   "fieldname": "report_scope_status",
+   "fieldtype": "Check",
+   "label": "Add Status Filters to Every Report"
+  },
+  {
+   "fieldname": "report_scope_col",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "fieldname": "report_scope_dates",
+   "fieldtype": "Check",
+   "label": "Add Date Filter (Date Based On, From, To) to Every Report"
+  },
+  {
+   "fieldname": "report_fields_section_table",
+   "fieldtype": "Section Break"
   },
   {
    "fieldname": "monitor_fields",
    "fieldtype": "Table",
-   "label": "Extra Report Fields",
+   "label": "Extra Report Fields (columns in the Activity Monitor, filters in every report)",
    "options": "AlphaX Monitor Field"
   },
   {
@@ -1593,7 +1747,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-11-02 12:00:00.000000",
+ "modified": "2026-11-26 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "AlphaX CRM",
  "name": "AlphaX CRM Settings",

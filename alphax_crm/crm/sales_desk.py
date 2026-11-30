@@ -6,6 +6,7 @@ from frappe import _
 from frappe.utils import add_days, cint, date_diff, flt, getdate, now_datetime, nowdate
 
 from alphax_crm.crm import automation as auto
+from alphax_crm.crm import report_scope
 from alphax_crm.crm.workflow import CLOSING_FIELDS, SPEC_FLOW, validity_notice_date
 from alphax_crm.crm.utils import get_settings
 
@@ -123,6 +124,7 @@ def worklist(filters):
                 rows.append(dict(lead=parent.name,customer=parent.lead_name,stage=parent.status,task="Review email draft",
                     due=getdate(draft.creation),reference_doctype="AlphaX Email Draft",reference_name=draft.name,
                     executive=parent.lead_owner or parent.owner))
+    rows = report_scope.filter_rows(filters, rows, "Lead", "lead")
     rows.sort(key=lambda r:(r["due"],r["lead"],r["task"]))
     return [col("due","Due","Date",100),col("task","Next action",width=200),col("customer","Lead name",width=160),
             col("reference_name","Open record","Dynamic Link",170,"reference_doctype"),col("lead","Lead","Link",135,"Lead"),
@@ -182,6 +184,7 @@ def exceptions(filters):
         rows.append(dict(r,executive=executive,state=state,evidence=evidence,amount=amount,currency=currency,
                 last_response=frappe.utils.strip_html(response.content or "")[:180] if response else None,
                 response_by=response.owner if response else None))
+    rows = report_scope.filter_rows(filters, rows, "Lead", "lead")
     return [col("lead","Lead","Link",145,"Lead"),col("subject","Exception",width=290),col("executive","Sales executive","Link",150,"User"),
             col("assigned_executive","Assigned to","Link",145,"User"),col("creation","Raised","Datetime",145),
             col("recipients","Notified users",width=200),col("last_response","Latest comment",width=200),col("response_by","Comment by","Link",150,"User"),
@@ -227,6 +230,7 @@ def action_report(filters):
     rows=frappe.get_all("AlphaX CRM Action",fields=["occurred_on","action","actor_user","actor_name","action_source","initiated_by","executive","lead","reference_doctype","reference_name","detail"],filters=conditions,order_by="occurred_on desc")
     rows=[r for r in rows if getdate(r.occurred_on)<=end and (not r.lead or frappe.has_permission("Lead","read",r.lead))
           and frappe.has_permission(r.reference_doctype,"read",r.reference_name)]
+    rows=report_scope.filter_rows(filters, rows, "Lead", "lead")
     return [col("occurred_on","Time","Datetime"),col("action","Action",width=195),col("actor_name","Executed by"),col("actor_user","User ID","Link",165,"User"),
             col("action_source","Source"),col("initiated_by","Request user","Link",150,"User"),col("executive","Executive at action","Link",160,"User"),
             col("lead","Lead","Link",140,"Lead"),col("reference_name","Evidence","Dynamic Link",160,"reference_doctype"),col("detail","Detail",width=240)],rows
@@ -236,7 +240,10 @@ def scorecard(filters):
     managers()
     start,end=period(filters)
     totals=defaultdict(Counter)
-    for lead in visible("Lead",["lead_owner","owner","status","creation","won_or_lost_date"]):
+    scoped=report_scope.allowed(filters,"Lead")
+    for lead in visible("Lead",["name","lead_owner","owner","status","creation","won_or_lost_date"]):
+        if scoped is not None and lead.name not in scoped:
+            continue
         user=lead.lead_owner or lead.owner
         if filters.get("executive") and filters.executive!=user:
             continue
@@ -250,7 +257,8 @@ def scorecard(filters):
                 counts["won"]+=1
             elif lead.status in ("Lost with reason","Lost Quotation"):
                 counts["lost"]+=1
-    actions=action_report(frappe._dict(from_date=start,to_date=end))[1]
+    scope_keys={k:v for k,v in filters.items() if k.startswith(("ax_","axf_"))}
+    actions=action_report(frappe._dict(scope_keys,from_date=start,to_date=end))[1]
     for a in actions:
         if a.action_source=="User" and (not filters.get("executive") or a.actor_user==filters.executive):
             counts = totals[a.actor_user]
@@ -280,7 +288,8 @@ def forecast(filters):
     start,end=period(filters)
     fields=["name","opportunity_owner","owner","expected_closing","opportunity_amount","currency","probability","status"]
     from alphax_crm.crm.commercial import closed_states
-    rows=visible("Opportunity",fields,{"expected_closing":["between",[start,end]],"status":["not in",closed_states()]})
+    rows=visible("Opportunity",fields,report_scope.restrict(filters,"Opportunity",
+        {"expected_closing":["between",[start,end]],"status":["not in",closed_states()]}))
     data=[]
     for r in rows:
         r.executive=r.opportunity_owner or r.owner

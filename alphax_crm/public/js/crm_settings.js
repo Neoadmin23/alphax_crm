@@ -22,7 +22,30 @@ frappe.ui.form.on("AlphaX CRM Settings", {
             frm.set_value("ai_chat_path", "/api/chat");
         }
     },
+    schedule_meeting_connections() {
+        frappe.set_route("List", "AlphaX Meeting Connection");
+    },
+    process_stage_preview(frm) {
+        const show = () => frappe.call({ method: "alphax_crm.crm.process_stages.preview_messages" }).then((r) => {
+            const m = r.message || {};
+            frappe.msgprint({
+                title: __("Preview: process-controlled stages"),
+                message: ["quotation", "lost_quotation"].filter((k) => m[k]).map((k) =>
+                    `<h5>${frappe.utils.escape_html(m[k].title)}</h5>${m[k].message}`).join('<hr style="margin:14px 0">'),
+                wide: true,
+            });
+        });
+        if (frm.is_dirty()) frm.save().then(show); else show();
+    },
     refresh(frm) {
+        frm.set_query("report", "monitor_fields", () => ({ filters: { module: "AlphaX CRM" } }));
+        ["process_stage_msg_quotation_en", "process_stage_msg_quotation_ar",
+         "process_stage_msg_lost_quotation_en", "process_stage_msg_lost_quotation_ar"].forEach((f) => {
+            const field = frm.get_field(f);
+            if (!field || !field.$input) return;
+            field.$input.attr("placeholder", __("Blank = built-in message"));
+            if (f.endsWith("_ar")) field.$input.attr("dir", "rtl");
+        });
         frm.add_custom_button(__("Run Health Check"), () => alphax_health_check()).addClass("btn-primary");
         frm.add_custom_button(__("Automation Log"), () => frappe.set_route("List", "AlphaX Automation Log"), __("View"));
         frm.add_custom_button(__("Test AI Connection"), () => alphax_test_ai_connection(frm), __("AI Assist"));

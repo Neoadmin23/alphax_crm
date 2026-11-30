@@ -3,6 +3,7 @@ import hashlib
 import frappe
 from frappe import _
 from frappe.utils import add_days, date_diff, flt, getdate
+from alphax_crm.crm import report_scope
 from alphax_crm.crm.sales_desk import col, managers, period, visible
 from alphax_crm.crm.utils import get_settings
 
@@ -69,6 +70,8 @@ def revisions(filters):
         if current and current.status=="Lost" and not reason:
             reason=", ".join(frappe.get_all("Quotation Lost Reason Detail",filters={"parent":current.name,"parenttype":"Quotation"},pluck="lost_reason"))
         unit = (dims.get(lead_by_quote.get(latest.name)) or {}).get("custom_business_line_")
+        if not report_scope.keeps(filters, "Quotation", latest.name):
+            continue
         output.append(dict(business_unit=unit,root=root,latest=latest.name,current=current.name if current else None,versions=len(chain),party=latest.party_name,
              executive=latest.owner,currency=latest.currency,initial=chain[0].grand_total,amount=amount,change=amount-flt(chain[0].grand_total) if current else None,
              status=current.status if current else latest.status,reason=reason))
@@ -113,7 +116,7 @@ def movements(filters):
     rows=[]
     for h in historic:
         r=current.get(h.opportunity)
-        if not r or (filters.get("executive") and filters.executive!=h.executive):
+        if not r or (filters.get("executive") and filters.executive!=h.executive) or not report_scope.keeps(filters,"Opportunity",h.opportunity):
             continue
         slip=date_diff(r.expected_closing,h.expected_close) if r.expected_closing else None
         rows.append(dict(h,current_date=r.expected_closing,slip=slip,current_status=r.status,

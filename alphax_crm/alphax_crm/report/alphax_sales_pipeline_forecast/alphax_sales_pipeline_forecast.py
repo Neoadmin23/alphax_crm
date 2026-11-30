@@ -32,6 +32,9 @@ def execute(filters=None):
         conditions["territory"] = filters.territory
     if filters.get("opportunity_owner"):
         conditions["opportunity_owner"] = filters.opportunity_owner
+    from alphax_crm.crm import report_scope
+
+    report_scope.restrict(filters, "Opportunity", conditions)
 
     meta = frappe.get_meta("Opportunity")
     has_probability = meta.has_field("probability")

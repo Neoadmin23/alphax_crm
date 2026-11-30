@@ -5,6 +5,8 @@ bench --site SITE execute alphax_crm.crm.health.run_health_check
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 import frappe
 from frappe import _
 from frappe.utils import add_days, cint, getdate, now_datetime, nowdate
@@ -37,7 +39,7 @@ def run_health_check():
 	frappe.only_for(("System Manager", "Sales Manager"))
 	settings = get_settings()
 	checks = []
-	for fn in (_runtime, _configuration, _data, _ai):
+	for fn in (_runtime, _configuration, _data, _followups, _ai):
 		try:
 			checks += fn(settings)
 		except Exception as e:
@@ -232,6 +234,71 @@ def _data(settings):
 	return out
 
 
+# ------------------------------------------------------------------------------- follow-ups (0.50)
+def _followups(settings):
+	"""Follow-ups live on the Lead: linked, booked with reminders, and the reminder job actually running."""
+	out = []
+	area = _("Follow-ups")
+	for dt in ("AlphaX Follow-up", "AlphaX Follow-up Schedule"):
+		if not frappe.db.exists("DocType", dt) or not frappe.get_meta(dt).has_field("lead"):
+			out.append(_c(area, _("{0}: Lead link").format(_(dt)), "fail", _("Run bench migrate.")))
+			return out
+	hub = all(frappe.get_meta(dt).has_field("alphax_followup_hub") for dt in ("Lead", "Opportunity"))
+	out.append(_c(area, _("Follow-ups panel on Lead and Opportunity"), "ok" if hub else "fail",
+		_("At the top of the Follow-ups & Activities tab") if hub else _("Missing: run bench migrate."),
+		fix=None if hub else "followup_hub"))
+	job = frappe.db.exists("Scheduled Job Type", {"method": "alphax_crm.crm.schedule.run_due_reminders"})
+	out.append(_c(area, _("Reminder job (every minute)"), "ok" if job else "fail",
+		_("Registered") if job else _("Not registered: run bench migrate."), count=0 if job else 1))
+	late = frappe.db.count("AlphaX Follow-up Reminder", {"status": "Pending", "remind_at": ["<", now_datetime() - timedelta(minutes=10)]})
+	out.append(_c(area, _("Reminders going out on time"), "fail" if late else "ok",
+		_("{0} reminders are more than 10 minutes late: the scheduler or the workers are not running.").format(late) if late
+		else _("No backlog"), count=late))
+	unlinked = sum(frappe.db.count(dt, {"lead": ["is", "not set"], "reference_doctype": "Lead"})
+		for dt in ("AlphaX Follow-up", "AlphaX Follow-up Schedule"))
+	out.append(_c(area, _("Follow-ups linked to their Lead"), "warn" if unlinked else "ok",
+		_("{0} follow-ups are not yet linked to their Lead (they will not show on it).").format(unlinked) if unlinked else _("All linked"),
+		fix="followups_link" if unlinked else None, count=unlinked))
+	open_dates = frappe.db.count("AlphaX Follow-up", {"next_follow_up_date": [">=", getdate()], "next_schedule": ["is", "not set"]})
+	out.append(_c(area, _("Upcoming next dates with reminders"), "warn" if open_dates else "ok",
+		_("{0} upcoming next follow-up dates were logged before 0.50 and have no reminder. Fix books the latest one per record.").format(open_dates)
+		if open_dates else _("Every upcoming next date is booked"), fix="followups_book" if open_dates else None, count=open_dates))
+	overdue = frappe.db.count("AlphaX Follow-up Schedule", {"status": "Scheduled", "repeat": "Does not repeat",
+		"end_datetime": ["<", now_datetime() - timedelta(days=1)]})
+	out.append(_c(area, _("Overdue scheduled follow-ups"), "warn" if overdue else "ok",
+		_("{0} follow-ups ended over a day ago with no outcome logged (shown as Overdue on the Lead).").format(overdue) if overdue
+		else _("None"), count=overdue))
+	if frappe.db.exists("DocType", "AlphaX Meeting Connection"):
+		for c in frappe.get_all("AlphaX Meeting Connection", filters={"enabled": 1}, fields=["name", "last_test_result"]):
+			res = c.last_test_result or ""
+			out.append(_c(area, _("{0} connection").format(_(c.name)), "ok" if res.startswith("OK") else "warn",
+				res or _("Enabled but never tested: open it and press Test Connection."), count=0 if res.startswith("OK") else 1))
+		if frappe.get_meta("AlphaX Follow-up Schedule").has_field("capture_status"):
+			bad = frappe.db.count("AlphaX Follow-up Schedule", {"capture_status": "Failed",
+				"end_datetime": [">=", now_datetime() - timedelta(days=7)]})
+			out.append(_c(area, _("Meeting records captured"), "warn" if bad else "ok",
+				_("{0} meetings in the last week could not be read back from the platform (see Capture Note; usually a missing "
+				  "permission such as the Teams application access policy or Zoom's cloud_recording scope).").format(bad)
+				if bad else _("No problems"), count=bad))
+		failing = frappe.db.count("AlphaX Follow-up Schedule", {"status": "Scheduled", "online_meeting_error": ["is", "set"],
+			"start_datetime": [">=", now_datetime() - timedelta(days=1)]})
+		out.append(_c(area, _("Online meetings created"), "warn" if failing else "ok",
+			_("{0} upcoming follow-ups could not create or update their online meeting (see Online Meeting Problem on each).").format(failing)
+			if failing else _("No problems"), count=failing))
+	active = [s for s in workflow.approved_stages(settings) if s not in (settings.get("won_stage_value") or "Won",
+		settings.get("lost_quotation_stage_value") or "Lost Quotation", "Lost with reason", "Do Not Contact", "Converted")]
+	field = "alphax_next_contact_date" if frappe.get_meta("Lead").has_field("alphax_next_contact_date") else None
+	if field and active:
+		no_next = frappe.db.sql(f"""select count(*) from `tabLead` l where l.status in %(s)s
+			and (l.{field} is null or l.{field} < %(today)s)
+			and not exists (select 1 from `tabAlphaX Follow-up Schedule` s where s.lead = l.name and s.status = 'Scheduled')""",
+			{"s": active, "today": getdate()})[0][0]
+		out.append(_c(area, _("Open Leads with no next follow-up"), "warn" if no_next else "ok",
+			_("{0} open Leads have nothing scheduled and no future next contact date.").format(no_next) if no_next else _("None"),
+			count=no_next))
+	return out
+
+
 # ------------------------------------------------------------------------------- AI
 def _ai(settings):
 	out = []
@@ -394,6 +461,18 @@ def apply_fix(fix):
 
 		for name in workflow.auto.holiday_lists(settings):
 			holidays.add_public_holidays(name)
+	elif fix == "followup_hub":
+		from alphax_crm.setup.install import ensure_followup_hub
+
+		ensure_followup_hub()
+	elif fix == "followups_link":
+		from alphax_crm.crm.followup_hub import link_all_to_leads
+
+		link_all_to_leads()
+	elif fix == "followups_book":
+		from alphax_crm.crm.followup_hub import book_open_next_dates
+
+		book_open_next_dates()
 	elif fix == "clear_autofill":
 		bad = _autofill_suspects(settings)
 		for f in bad:

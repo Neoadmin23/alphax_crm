@@ -27,9 +27,13 @@ def after_install():
     seed_stage_transitions()
     ensure_closure_defaults()
     ensure_wf_defaults()
+    ensure_process_stage_defaults()
     seed_stage_sla_rules()
     seed_email_rules()
     setup_notifications()
+    ensure_notification_links()
+    backfill_activity_owners()
+    ensure_followup_hub()
     retire_replaced_notifications()
     setup_lead_approval_workflow()
     frappe.db.commit()
@@ -57,10 +61,14 @@ def after_migrate():
     seed_stage_transitions()
     ensure_closure_defaults()
     ensure_wf_defaults()
+    ensure_process_stage_defaults()
     seed_stage_sla_rules()
     seed_email_rules()
     upgrade_workflow_defaults()
     setup_notifications()
+    ensure_notification_links()
+    backfill_activity_owners()
+    ensure_followup_hub()
     retire_replaced_notifications()
     setup_lead_approval_workflow()
     frappe.db.commit()
@@ -338,6 +346,32 @@ def ensure_closure_defaults():
     if changed:
         doc.flags.ignore_permissions = True
         doc.save(ignore_permissions=True)
+
+
+def ensure_process_stage_defaults():
+    """0.46: Quotation / Lost Quotation are set by the process only. Switch the guard on and fill in
+    the bilingual messages once; values an admin changed (or cleared after this) are never overwritten.
+    0.47: the common report filters (Status, dates) start switched on the same way."""
+    settings_dt = "AlphaX CRM Settings"
+    if not frappe.db.exists("DocType", settings_dt):
+        return
+    frappe.clear_cache(doctype=settings_dt)
+    meta = frappe.get_meta(settings_dt)
+    if not meta.has_field("process_stage_guard_enabled") and not meta.has_field("report_scope_status"):
+        return
+    from alphax_crm.crm.process_stages import DEFAULTS, FIELDS
+
+    stored = set(frappe.db.sql_list("select field from `tabSingles` where doctype=%s", settings_dt))
+    values = {"process_stage_guard_enabled": 1, "process_stage_quotation_accepts": "Submitted quotation",
+              "report_scope_status": 1, "report_scope_dates": 1,
+              "schedule_default_platform": "Microsoft Teams", "schedule_default_duration": 30,
+              "schedule_book_next_dates": 1,
+              "schedule_remind_lead_owner": 1, "schedule_invite_by_default": 0}
+    values.update({FIELDS[k]: v for k, v in DEFAULTS.items()})
+    for field, value in values.items():
+        if meta.has_field(field) and field not in stored:
+            frappe.db.set_single_value(settings_dt, field, value)
+    frappe.clear_document_cache(settings_dt, settings_dt)
 
 
 def ensure_wf_defaults():
@@ -1494,11 +1528,96 @@ def setup_notifications():
     )
 
 
+NOTIFICATION_FOOTER_MARK = "get_url_to_form(doc.doctype, doc.name)"
+
+
+def notification_footer(document_type):
+    """Lead Owner line + document link appended to every AlphaX Notification (Markdown)."""
+    owner = ""
+    if document_type == "Lead":
+        owner = ('\n\nLead Owner: **{{ frappe.db.get_value("User", doc.lead_owner, "full_name") or doc.lead_owner '
+                 'or doc.owner }}**')
+    return owner + "\n\n[Open {{ _(doc.doctype) }} {{ doc.name }}]({{ frappe.utils." + NOTIFICATION_FOOTER_MARK + " }})"
+
+
+def ensure_followup_hub():
+    """0.50: the Follow-ups panel sits at the top of the Activities tab of Lead and Opportunity (renamed
+    "Follow-ups & Activities"); without that tab it gets its own "Follow-ups" tab. The separate scheduler
+    page of 0.49 is retired (scheduling now opens over the Lead), and old rows get their Lead link."""
+    from frappe.custom.doctype.property_setter.property_setter import make_property_setter
+
+    for dt in ("Lead", "Opportunity"):
+        if not frappe.db.exists("DocType", dt):
+            continue
+        meta = frappe.get_meta(dt)
+        if not meta.has_field("alphax_followup_hub"):
+            if meta.has_field("activities_tab"):
+                fields = [{"fieldname": "alphax_followup_hub", "fieldtype": "HTML", "label": "Follow-ups",
+                           "insert_after": "activities_tab"}]
+            else:
+                last = meta.fields[-1].fieldname if meta.fields else None
+                fields = [{"fieldname": "alphax_followups_tab", "fieldtype": "Tab Break", "label": "Follow-ups",
+                           "insert_after": last, "depends_on": "eval:!doc.__islocal"},
+                          {"fieldname": "alphax_followup_hub", "fieldtype": "HTML", "label": "Follow-ups",
+                           "insert_after": "alphax_followups_tab"}]
+            create_custom_fields({dt: fields}, ignore_validate=True)
+        if meta.has_field("activities_tab"):
+            make_property_setter(dt, "activities_tab", "label", "Follow-ups & Activities", "Data",
+                                 validate_fields_for_doctype=False)
+        frappe.clear_cache(doctype=dt)
+    if frappe.db.exists("Page", "alphax-schedule"):
+        frappe.delete_doc("Page", "alphax-schedule", ignore_permissions=True, force=True)
+    try:
+        from alphax_crm.crm.followup_hub import link_all_to_leads
+
+        link_all_to_leads()
+    except Exception:
+        frappe.log_error(title="AlphaX CRM: link follow-ups to leads", message=frappe.get_traceback())
+
+
+def backfill_activity_owners():
+    """0.48: fill Lead Owner on follow-ups and stage-transition rows written before the field existed.
+    Runs until nothing is left (small batches per migrate keep deploys quick)."""
+    from alphax_crm.crm.automation import lead_owners
+
+    for dt in ("AlphaX Follow-up", "AlphaX Stage Transition Log"):
+        if not frappe.db.exists("DocType", dt) or not frappe.get_meta(dt).has_field("lead_owner"):
+            continue
+        rows = frappe.get_all(dt, filters={"lead_owner": ["is", "not set"]},
+                              fields=["name", "reference_doctype", "reference_name"], limit_page_length=20000)
+        if not rows:
+            continue
+        owners = lead_owners({(r.reference_doctype, r.reference_name) for r in rows})
+        groups = {}
+        for r in rows:
+            owner = owners.get((r.reference_doctype, r.reference_name))
+            if owner:
+                groups.setdefault(owner, []).append(r.name)
+        for owner, names in groups.items():
+            for i in range(0, len(names), 500):
+                frappe.db.sql(f"update `tab{dt}` set lead_owner=%s where name in %s", (owner, tuple(names[i:i + 500])))
+
+
+def ensure_notification_links():
+    """0.48: every AlphaX Notification ends with the Lead Owner and a link to the document. Added once;
+    a message that already links the document is left as it is."""
+    if not frappe.db.exists("DocType", "Notification"):
+        return
+    for n in frappe.get_all("Notification", filters={"name": ["like", "AlphaX %"]},
+                            fields=["name", "message", "document_type"]):
+        message = n.message or ""
+        if NOTIFICATION_FOOTER_MARK in message or "get_url_to_form" in message:
+            continue
+        frappe.db.set_value("Notification", n.name, "message", message.rstrip() + notification_footer(n.document_type),
+                            update_modified=False)
+
+
 def _ensure_notification(name, subject, document_type, event, recipients, message,
                          date_changed=None, days_in_advance=None,
                          value_changed=None, condition=None):
     if frappe.db.exists("Notification", name):
         return
+    message = message.rstrip() + notification_footer(document_type)
     doc = frappe.new_doc("Notification")
     doc.name = name
     doc.subject = subject

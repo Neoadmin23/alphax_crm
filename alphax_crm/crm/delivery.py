@@ -10,6 +10,7 @@ def latest_attempts(rows):
 
 def deliver_channels(log, only=None):
     from alphax_crm.crm import automation as auto
+    from alphax_crm.crm.emails import with_document_footer
     recipients = list(dict.fromkeys((log.recipients or "").splitlines()))
     channels = ["In-app", "Email"] if log.send_email else ["In-app"]
     prior = latest_attempts(log.delivery_attempts or [])
@@ -34,7 +35,8 @@ def deliver_channels(log, only=None):
                         log.communication = communication
                 else:
                     frappe.get_doc(dict(doctype="Notification Log",subject=log.subject,for_user=user,type="Alert",
-                        email_content=frappe.utils.markdown(log.message or ""),document_type=log.reference_doctype or ("Lead" if log.lead else None),
+                        email_content=with_document_footer(frappe.utils.markdown(log.message or ""), log.lead,
+                            log.reference_doctype, log.reference_name),document_type=log.reference_doctype or ("Lead" if log.lead else None),
                         document_name=log.reference_name or log.lead,from_user=log.actor_user or frappe.session.user)).insert(ignore_permissions=True)
                     values["result"] = "Sent"
             except Exception as exc:

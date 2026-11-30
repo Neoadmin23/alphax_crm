@@ -1,3 +1,234 @@
+# 0.52.0 — Meeting record: real start / end, who joined, recordings, transcript; invitations on the timeline
+
+**Already captured before this release:** logged follow-ups and calls on the record's timeline, and the
+*planned* start / end of a scheduled follow-up.
+
+**Not captured before, now captured:**
+- **Meeting Record** on every scheduled follow-up: actual start, end and minutes (next to the planned ones), who
+  joined with join / leave times and minutes (colleague or client), recordings, audio, transcript (text kept in
+  the ERP), chat, and capture status.
+- **From the platform automatically,** for meetings created through a Meeting Connection: read back every hour for
+  up to 2 days after the meeting (recordings and transcripts can take a while), or at once with **Fetch now**.
+  - **Teams:** attendance report, recordings, transcripts.
+  - **Zoom:** past meeting, participants (with times on plans that have reports), cloud recordings, transcript.
+  - **Google Meet:** conference record, participants, recordings (Drive) and transcript entries.
+  - **Webex:** ended meeting, participants, recordings, transcript.
+  - Optional parts that need extra permissions never stop the rest from being captured.
+- **By hand:** Log Outcome now asks **when it really started and ended**, pre-filled from the platform when
+  captured, otherwise from the planned times. Duration is worked out from them. The platform's own record always
+  wins over hand-entered times.
+- **Outcome follow-up:** gets the real times and duration and links to its Meeting Record.
+- **Recordings stay on the platform,** with the link kept. Optionally a private copy is kept in the ERP
+  (Meeting Connection → "Keep a copy of recordings", with a size limit).
+- **AI summary** of the transcript (summary, decisions, client concerns, next steps) on demand.
+- **Timeline:** the record gets one "Meeting held …" entry (times, who joined, what is available).
+- **Invitations and cancellations** sent to attendees now appear as sent emails on the record's timeline.
+
+**Where to see it:**
+- the Lead's Follow-ups panel (each meeting shows 🕒 times · 👥 joined · ▶ Recording · 📝 Transcript · Meeting
+  record);
+- the Meeting Record window, opened from the panel, the Schedule Follow-up window, the scheduled follow-up form
+  and the follow-up form.
+
+**Settings:** Meeting Connection → After the Meeting:
+- capture on / off;
+- keep transcript text;
+- keep a copy of recordings, and the largest copy size.
+
+The setup help lists the extra permissions each platform needs for capture. The Health Check reports meetings
+that could not be read back.
+
+**Fix:** completing a meeting no longer risks cancelling it on the platform.
+
+# 0.51.1 — The follow-up is the reference of its scheduled follow-up; change the next date there
+
+- **Follow-up Reference** on every scheduled follow-up: the follow-up it was booked from. It sits at the top of
+  the form next to the Lead, is set once, and is filterable. It also shows in the Schedule Follow-up window and
+  on the cards in the Lead's Follow-ups panel ("From follow-up FU-…").
+- **Change the next step on the follow-up.** Edit Next Follow-up Date / At / Via / Next Action on the follow-up
+  and save:
+  - the scheduled follow-up moves with it (same length); reminders reset; the Teams / Zoom / Meet / Webex
+    meeting and the invitation are updated;
+  - clearing the date cancels it;
+  - a date with nothing booked books one.
+- **Change it on the schedule instead:** the follow-up's date, time and via are updated too, so both always show
+  the same.
+- **Follow-up form:** a note shows what is booked, when and via what, with Open Scheduled Follow-up / Join (or
+  Schedule Follow-up when nothing is booked), Open Lead and Open record.
+
+# 0.51.0 — Separate Log Follow-up and Log a Call, schedule from either, and Teams / Zoom / Meet / Webex connections
+
+**Follow-up menu:** Log Follow-up, Log a Call, Show Follow-ups, and **Schedule Follow-up at the bottom**. The panel
+on the Lead uses the same order.
+
+**Two separate jobs**
+- **Log Follow-up:** emails, WhatsApp, meetings, visits, SMS, other. Calls are no longer in its list. Outcomes:
+  Completed, Replied, No Response, Interested, Not Interested, Rescheduled, Callback Requested.
+- **Log a Call:** calls only, with direction, call outcome (Connected, No Answer, Busy, Left Voicemail …) and
+  duration.
+- Both are saved as follow-ups (one history on the Lead) and both can book the next step.
+- **Log outcome** of a scheduled follow-up opens Log a Call when it was a call, and Log Follow-up otherwise.
+
+**Save & Schedule Follow-up** in both dialogs: saves what happened, then opens Schedule Follow-up for the next
+step (the one just booked, or a new one if no date was picked). A follow-up scheduled this way is linked back to
+the follow-up it came from.
+
+**Meeting Connections** (new; Settings → 4.7, or the workspace)
+- One record per platform (Microsoft Teams, Zoom, Google Meet, Webex), with step-by-step setup on the form and
+  **Test Connection**. System Manager only; secrets are stored encrypted.
+- In Schedule Follow-up, a connected platform shows "Create the meeting automatically". On save, AlphaX creates
+  the real meeting and fills in the join link. When the time, title, agenda, attendees or repeat change, it
+  updates the meeting. On cancel, a platform change or unticking, it cancels it.
+- **Teams:** Microsoft Graph app; the event sits in the host's Outlook calendar.
+- **Zoom:** Server-to-Server OAuth app.
+- **Google Meet:** service account with domain-wide delegation.
+- **Webex:** access token, renewed automatically with a refresh token.
+- **Repeats:** repeating follow-ups become repeating meetings; "every working day" follows the CRM's working days.
+- **Host:** the organizer hosts in their own account when they have one on the platform (same email); otherwise
+  the connection's default host does.
+- **Invitations:** Teams, Google and Webex can send (and update / cancel) the invitations themselves. AlphaX then
+  skips its own .ics. Zoom always uses AlphaX's invitation.
+- **Failures never block saving:** the problem is shown, kept on the follow-up with a "Try again" action, and
+  reported in the Health Check, along with untested or failing connections.
+
+# 0.50.1 — Fix: Lead toolbar missing Follow-up, Create and Action after updating
+
+**What happened.** After 0.50.0, browsers kept running the previous cached copy of AlphaX's shared desk scripts,
+while the Lead form script was already new. The form called a helper the old copy did not have
+(`alphax_followup_menu`). That one error stopped the rest of the Lead toolbar (Follow-up ▾, Activity Monitor,
+the AI actions) and, because Frappe runs a form's scripts in sequence, ERPNext's own **Create ▾** and
+**Action ▾** menus as well.
+
+**Fix**
+- The shared scripts are now loaded with a fingerprint of their contents (`…/alphax_call.js?v=…`). Every change
+  gives a new address, so browsers and proxies always fetch the current copy after an update.
+- Lead, Opportunity, PreLead and the Lead list now guard every AlphaX part. If a helper is missing, the user
+  sees one "AlphaX CRM was updated — press Ctrl + Shift + R" note and the form carries on. Any error stays in
+  the browser console and can no longer hide ERPNext's menus.
+
+# 0.50.0 — Follow-ups in one place, on the Lead
+
+**One place.** Everything about following up a Lead now lives on the Lead, in a **Follow-ups** panel at the top of
+the "Follow-ups & Activities" tab (Lead, Opportunity, PreLead):
+- **Header:** Lead Owner, next follow-up date and last activity.
+- **Overdue:** follow-ups that ended with no outcome logged.
+- **Coming up:** scheduled follow-ups with Join / Open / Log outcome.
+- **History:** every call, email, WhatsApp, meeting and visit, filterable by channel, with the next step each
+  one booked.
+- **Lead view:** the panel also shows what was logged on that Lead's Opportunities and PreLead.
+
+**Linked to the Lead.** Follow-ups and scheduled follow-ups carry a Lead link, set automatically (also from an
+Opportunity or PreLead) and filled in for existing records on migrate. The Lead's Connections tab lists both.
+
+**One menu.** Lead, Opportunity and PreLead have a single **Follow-up ▾** menu: Schedule Follow-up, Log
+Follow-up, Log a Call, Show Follow-ups. On the Lead, View ▾, More ▾ and the loose buttons are gone. AI actions
+(including Ask AI and Email Drafts) sit under **AlphaX AI ▾**; Data Quality and Activity Monitor under **AlphaX ▾**.
+
+**One way to record, one way to plan.**
+- **Log a Call** is now a follow-up with channel Call. Calls appear in follow-up history and reports and can book
+  the next step. Calls logged earlier still show in the panel.
+- **The next follow-up** (date, time, via Call / Teams / Zoom / Meet / Webex / WhatsApp / Email / visit) is booked
+  automatically as a scheduled follow-up with the default reminders (pop-up + email). This replaces the separate
+  ToDo, so there is one reminder system. Switch: Settings 4.7 "Book Every Next Follow-up Date With Reminders".
+- **Schedule Follow-up** opens over the record as a dialog (Teams-style) instead of a separate page; reminders and
+  the panel open the same dialog. The 0.49 page is removed on migrate.
+
+**Health Check (Settings → Run Health Check)** has a new Follow-ups section:
+- **Checks:** the panel is installed, the reminder job is registered, reminders are not running late (scheduler
+  / workers), follow-ups are linked to their Lead, upcoming next dates have reminders, overdue scheduled
+  follow-ups, and open Leads with nothing planned.
+- **One-click fixes:** install the panel, link follow-ups to Leads, and book reminders for next dates logged
+  before this release.
+
+# 0.49.0 — Schedule follow-ups like a Teams meeting, with pop-up and email reminders
+
+**Schedule Follow-up screen** (button on Lead, Opportunity and PreLead; also in the workspace)
+- Laid out like a Teams / Outlook new meeting: title, internal attendees (users) and external attendees (client
+  emails; the record's email is offered), **Start time / End time** with date, time, **All day** and **Time zones**,
+  **Make recurring** (daily, every working day, weekly, monthly; every N; until a date), platform (Microsoft Teams,
+  Zoom, Google Meet, Webex, phone, WhatsApp, on-site, other), meeting link with Open, location, regarding (record,
+  name, Lead Owner), reminders, attachments, invitation and details.
+- **Email the invitation:** a calendar invitation (.ics, opens in Outlook / Teams / Google) with the attachments.
+  It is sent again when the time or link changes, and a cancellation goes out when the meeting is cancelled.
+  Internal attendees get the ERP link and Lead Owner; clients get a clean invitation with no internal links.
+- **Log Outcome** from the meeting opens the familiar Log Follow-up dialog, linked to the meeting. A one-off
+  meeting is then Completed; a repeating one stays scheduled.
+- Log Follow-up has a new tick: **Schedule it as a meeting**. It opens the screen on the next follow-up date.
+- New **AlphaX Follow-up Schedule** list (Overdue / Scheduled / Completed / Cancelled) and **Calendar** view, which
+  shows every occurrence of a repeating meeting. Each meeting also keeps a calendar Event that appears on the
+  record's Activities tab. The next occurrence becomes the record's next follow-up / contact date.
+
+**Reminders**
+- Per meeting, any number of reminders (at start, 5/10/15/30 minutes, 1/2 hours, 1/2 days or 1 week before), each
+  as a **pop-up in the ERP** and/or an **email**. They go to the organizer, the Lead Owner (switchable) and internal
+  attendees, and are checked every minute.
+- The pop-up shows the countdown, platform, regarding, agenda and attachments, with **Join**, **Open meeting**,
+  **Log outcome**, **Snooze** (5 min – 1 hour) and **Dismiss**. Closing it snoozes 5 minutes. Pop-ups missed while
+  logged out appear at the next login, and also land in the bell. When the tab is in the background (and the
+  browser allows), a system notification shows too.
+- Reminder emails carry the Join button, the meeting link in the ERP, the record link and the Lead Owner.
+- A meeting booked or moved inside a reminder window reminds once, immediately. Moving a meeting withdraws the
+  pop-ups for the old time, and saving again never repeats a reminder already shown.
+
+**Settings → 4. Stages & Follow-up → 4.7 Follow-up Scheduling:** default platform, default duration, default
+reminders, remind the Lead Owner, invitation ticked by default.
+
+# 0.48.0 — Lead Owner on every activity, document links in every notification
+
+**Lead Owner on activities**
+- **AlphaX Follow-up** and **AlphaX Stage Transition Log** have a **Lead Owner** field: set automatically, shown in
+  the list and usable as a filter. For an Opportunity or PreLead it is the owner of the Lead it came from, else
+  the record's own owner. Existing rows are filled in on migrate. The value is the owner at the time of the
+  activity, so history stays correct after a Lead is reassigned.
+- Calls and follow-ups written to the timeline end with a "Lead Owner: …" line. Follow-up reminders (ToDo) name the
+  Lead Owner.
+- The **Activities** tab on Lead, Opportunity and PreLead shows the Lead Owner above the activities. The Lead's
+  last-activity indicator and **Follow-up History** show it too.
+- **Daily Follow-up Report** and **Follow-ups Due** have a Lead Owner column.
+
+**Document links in notifications**
+- Every AlphaX email and in-app notification ends with a link to each document it is about (the Lead and, when
+  different, the Quotation / Opportunity) plus the Lead Owner. This is added at send time, so edited Email
+  Templates and messages queued before the upgrade include it too. A link already in the text is not repeated.
+- The five Frappe Notifications (AlphaX New Lead Alert, Follow-up Due, Lead Pending Review, Returned for
+  Correction, Approved) get the same Lead Owner line and link, added once on migrate.
+- New Email Template variables: {{ lead_owner }} and {{ lead_owner_name }}.
+
+# 0.47.0 — The same Status, Date and field filters on every report
+
+- **All 23 AlphaX CRM reports** now get, after their own filters: **Lead Stage** and **Lead Status** (pick several),
+  the report document's own **Status** on Opportunity and Quotation reports, **Date Based On** (any date field:
+  Created On by default, Expected Closing, Won Or Lost Date, Creat Date …) with **From / To**, and the extra fields
+  you configure.
+- Lead filters also work on Opportunity, Quotation, follow-up and transition reports through the Lead each record
+  came from (directly, via the Customer created from it, via its Opportunity, or from its PreLead).
+- **AlphaX CRM Settings → 9. Reports & Data → 9.2 Report Filters & Fields:** switches for the Status and Date filters,
+  and the Extra Report Fields table now has **On Document** (Lead / Opportunity / Quotation / PreLead) and **Report**
+  (blank = every report). Any Link, Select, Check or text field can become a filter without code.
+- BI reports apply the filters through their shared Lead lookup, so funnels, charts and summary cards follow them.
+- Daily Follow-up Report and Lead Source Performance say which common filters were applied. On Lead Source
+  Performance they narrow the Lead columns only.
+- The Activity Monitor and Owner Activity Summary drop their old extra-field boxes, which never reached the server.
+  The same fields now come through the common filters.
+
+# 0.46.0 — Quotation and Lost Quotation are set by the process only
+
+- **Quotation** is still set automatically when a quotation for the Lead is submitted. A user who picks it by hand
+  (Lead Stage, Lead Status "Prospect", list quick edit, Kanban, AI suggestion, REST) is stopped unless the Lead
+  already has a linked quotation (submitted by default; drafts can be allowed in Settings). This still lets a Lead
+  go back from Postponed to Quotation when its quotation exists.
+- **Lost Quotation** can no longer be picked by hand at all. It is set by AlphaX AI → Confirm Lost Quotation or
+  Set as Lost on the quotation. The message offers a Confirm Lost Quotation button, and "Apply Suggested Stage"
+  for an AI suggestion of Lost Quotation opens the same dialog.
+- The Lead form checks the choice at once, shows the message in Arabic and English (the user's language first)
+  and puts the previous stage back. The save is checked again on the server, so list edits and Kanban drags
+  get the same message.
+- **AlphaX CRM Settings → 4. Stages & Follow-up → 4.6 Process-Controlled Stages:** on/off switch, what a manual
+  Quotation needs, and the four messages (Quotation / Lost Quotation × English / Arabic), with
+  {{ lead }}, {{ lead_name }} and {{ stage }} available. Migrate fills them with the default wording once; a blank
+  message falls back to the built-in text. *Preview Messages* shows both as users will see them.
+- Leads already at either stage stay editable. System moves, data imports and migrations are not affected.
+
 # 0.45.1 — AlphaX CRM
 
 Aligned release metadata and the Desk heading with the candidate version. The candidate includes webhook and intake hardening, conversion permission checks, follow-up report changes, and configurable SLA hour counting. Its migration selects 24 hours per working day for previously business-hours-only sites. Select Business hours only after migration to retain the previous timing.

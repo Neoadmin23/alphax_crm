@@ -36,6 +36,9 @@ def execute(filters=None):
     }
     if filters.get("territory"):
         conditions["territory"] = filters.territory
+    from alphax_crm.crm import report_scope
+
+    report_scope.restrict(filters, "Opportunity", conditions)
 
     rows = frappe.get_all(
         "Opportunity",

@@ -29,9 +29,12 @@ def execute(filters=None):
     rows = frappe.get_all(
         "AlphaX Stage Transition Log",
         filters=conditions,
-        fields=["reference_doctype", "field_label", "from_value", "to_value", "days_since_previous"],
+        fields=["reference_doctype", "reference_name", "field_label", "from_value", "to_value", "days_since_previous"],
         limit_page_length=0,
     )
+    from alphax_crm.crm import report_scope
+
+    rows = report_scope.filter_rows(filters, rows, "Lead", "reference_name", doctype_key="reference_doctype")
 
     groups = {}
     for r in rows:

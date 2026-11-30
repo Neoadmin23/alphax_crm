@@ -26,20 +26,7 @@ frappe.query_reports["AlphaX Lead Activity Monitor"] = {
         frappe.call("alphax_crm.crm.tasks.get_default_monitored_status").then((r) => {
             if (r.message) report.set_filter_value("status", [r.message]);
         });
-        // Add configured extra fields as dynamic filters (Link where possible).
-        frappe.call("alphax_crm.crm.tasks.get_monitor_fields", { target: "Lead" }).then((r) => {
-            (r.message || []).forEach((mf) => {
-                if (!mf.as_filter) return;
-                if (report.get_filter && report.get_filter(mf.fieldname)) return;
-                const df = {
-                    fieldname: mf.fieldname,
-                    label: mf.label,
-                    fieldtype: mf.fieldtype === "Link" ? "Link" : "Data",
-                };
-                if (mf.fieldtype === "Link") df.options = mf.options;
-                report.page.add_field(df);
-            });
-        });
+        // Extra field filters come from alphax_report_scope (AlphaX CRM Settings > 9.2).
     },
     formatter: function (value, row, column, data, default_formatter) {
         value = default_formatter(value, row, column, data);
@@ -49,3 +36,6 @@ frappe.query_reports["AlphaX Lead Activity Monitor"] = {
         return value;
     },
 };
+
+// Common filters: Lead Stage / Status, Date Based On, extra fields (AlphaX CRM Settings > 9.2)
+window.alphax_report_scope && window.alphax_report_scope("AlphaX Lead Activity Monitor", {"doctype": "Lead", "skip": ["ax_lead_stage"]});

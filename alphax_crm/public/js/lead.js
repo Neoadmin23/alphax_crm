@@ -1,27 +1,69 @@
 // AlphaX CRM — live data-quality feedback on the Lead form.
 frappe.ui.form.on("Lead", {
     refresh(frm) {
-        alphax_wf_refresh(frm);
-        alphax_dq_render(frm);
+        // Each AlphaX part is guarded: whatever happens here, the rest of the form (and ERPNext's own
+        // Create / Action menus) keeps working. Three menus only: Follow-up, AlphaX AI, AlphaX.
+        alphax_guard("stage", () => { alphax_remember_stage(frm); alphax_wf_refresh(frm); });
+        alphax_guard("data quality", () => alphax_dq_render(frm));
         frm.add_custom_button(__("Check Data Quality"), () => alphax_dq_render(frm, true), __("AlphaX"));
-        frm.add_custom_button(__("Ask AI"), () => window.alphax_open_ai_assistant(window.alphax_ai_form_context(frm)), __("AlphaX"));
+        frm.add_custom_button(__("Ask AI"), () => alphax_ready(["alphax_open_ai_assistant", "alphax_ai_form_context"])
+            && window.alphax_open_ai_assistant(window.alphax_ai_form_context(frm)), __("AlphaX AI"));
         if (!frm.is_new()) {
-            frm.add_custom_button(__("Log Follow-up"), () => window.alphax_log_followup(frm));
-            frm.add_custom_button(__("Follow-up History"), () => window.alphax_followup_history(frm), __("View"));
-            frm.add_custom_button(__("Log a Call"), () => window.alphax_log_call(frm), __("More"));
-            frm.add_custom_button(__("Call History"), () => window.alphax_call_history(frm), __("View"));
-            frm.add_custom_button(__("Activity Monitor"), () => alphax_open_activity_monitor(frm), __("View"));
-            alphax_activity_headline(frm);
-            alphax_sales_ai_buttons(frm);
+            if (alphax_ready(["alphax_followup_menu", "alphax_log_followup", "alphax_open_scheduler"])) {
+                alphax_guard("follow-ups", () => window.alphax_followup_menu(frm));
+            }
+            frm.add_custom_button(__("Activity Monitor"), () => alphax_open_activity_monitor(frm), __("AlphaX"));
+            alphax_guard("activity headline", () => alphax_activity_headline(frm));
+            alphax_guard("AI actions", () => alphax_sales_ai_buttons(frm));
         }
     },
     onload_post_render(frm) {
         alphax_dq_bind(frm);
     },
     status(frm) {
-        alphax_wf_postponed_prompt(frm);
+        if (frm.__ax_reverting) return;  // putting the saved stage back: no Postponed prompt
+        alphax_process_stage_check(frm, { stage: frm.doc.status }, "status").then((ok) => {
+            if (ok) alphax_wf_postponed_prompt(frm);
+        });
+    },
+    custom_lead_status(frm) {
+        alphax_process_stage_check(frm, { lead_status: frm.doc.custom_lead_status, current_stage: frm.doc.status },
+            "custom_lead_status");
     },
 });
+
+// ---------------------------------------------------------------------------
+// Process-controlled stages (crm/process_stages.py): Quotation is set when a quotation is
+// submitted and Lost Quotation through Confirm Lost Quotation. A manual pick is checked at once,
+// the bilingual message from AlphaX CRM Settings 4.6 is shown and the field is put back.
+// The save is guarded again on the server.
+// ---------------------------------------------------------------------------
+function alphax_process_stage_check(frm, args, field) {
+    const wf = frappe.boot.alphax_workflow || {};
+    frm.__ax_saved = frm.__ax_saved || {};
+    if (wf.process_stage_guard === 0 || frm.__ax_reverting) return Promise.resolve(true);
+    const saved = frm.__ax_saved[field];
+    if (frm.doc[field] === saved) return Promise.resolve(true);
+    return frappe.call({
+        method: "alphax_crm.crm.process_stages.check_stage_selection",
+        args: { lead: frm.is_new() ? null : frm.doc.name, ...args },
+    }).then((r) => {
+        const res = r.message || {};
+        if (res.allowed !== 0) return true;
+        frm.__ax_reverting = true;
+        Promise.resolve(frm.set_value(field, saved === undefined ? null : saved))
+            .then(() => { frm.__ax_reverting = false; });
+        const d = frappe.msgprint({ title: res.title, message: res.message, indicator: "orange" });
+        if (res.kind === "lost_quotation" && !frm.is_new() && d && d.set_primary_action) {
+            d.set_primary_action(__("Confirm Lost Quotation"), () => { d.hide(); alphax_confirm_lost(frm); });
+        }
+        return false;
+    }, () => true);
+}
+
+function alphax_remember_stage(frm) {
+    frm.__ax_saved = { status: frm.doc.status, custom_lead_status: frm.doc.custom_lead_status };
+}
 
 // ---------------------------------------------------------------------------
 // Approved workflow on the form (crm/workflow.py): only approved stages in the
@@ -47,7 +89,8 @@ function alphax_wf_refresh(frm) {
         notes.push(["blue", `✦ ${__("AI suggests moving this Lead to")} <b>${frappe.utils.escape_html(frm.doc.alphax_ai_suggested_stage)}</b>
             — ${frappe.utils.escape_html((frm.doc.alphax_ai_intent || "").split(" — ")[0])}. ${__("Use AlphaX AI → Apply Suggested Stage to confirm.")}`]);
     }
-    if (["Both", "Lead form"].includes(window.alphax_postponed_mode())) {
+    if (typeof window.alphax_postponed_mode === "function" && typeof window.alphax_postponed_state === "function"
+        && ["Both", "Lead form"].includes(window.alphax_postponed_mode())) {
         const s = window.alphax_postponed_state(frm.doc);
         if (s) notes.unshift([s.banner, `${s.key === "overdue" ? "⚠ " : ""}${frappe.utils.escape_html(s.text)}`]);
     }
@@ -144,6 +187,7 @@ function alphax_activity_headline(frm) {
     let txt = __("Last activity");
     if (frm.doc.alphax_last_activity_type) txt += `: ${frm.doc.alphax_last_activity_type}`;
     if (frm.doc.alphax_last_activity_by) txt += ` — ${frm.doc.alphax_last_activity_by}`;
+    if (frm.doc.lead_owner) txt += ` · ${__("Lead Owner")}: ${frappe.user.full_name(frm.doc.lead_owner)}`;
     if (on) txt += ` · ${frappe.datetime.comment_when(on)}`;
     if (idle !== undefined && idle !== null) txt += ` · ${__("idle {0}d", [idle])}`;
     const color = idle >= 5 ? "red" : idle >= 3 ? "orange" : "green";
@@ -264,6 +308,10 @@ function alphax_sales_ai_buttons(frm) {
         frm.add_custom_button(__("Apply Suggested Stage ({0})", [__(frm.doc.alphax_ai_suggested_stage)]), () => {
             const stage = frm.doc.alphax_ai_suggested_stage;
             const wf = frappe.boot.alphax_workflow || {};
+            if (wf.process_stage_guard !== 0 && stage === wf.lost_quotation) {
+                alphax_confirm_lost(frm);  // Lost Quotation only through the process
+                return;
+            }
             const fields = [{ fieldtype: "HTML", options: `<p>${__("Move this Lead to <b>{0}</b>? All workflow rules still apply.", [frappe.utils.escape_html(stage)])}</p>
                 <p class="text-muted small">${frappe.utils.escape_html(frm.doc.alphax_ai_intent || "")}</p>` }];
             if (stage === wf.postponed) fields.push({ fieldname: "next_contact_date", fieldtype: "Date", label: __("Next Contact Date"), reqd: 1 });
@@ -277,7 +325,7 @@ function alphax_sales_ai_buttons(frm) {
     }
 
     frm.add_custom_button(__("Email Drafts"), () =>
-        frappe.set_route("List", "AlphaX Email Draft", { reference_doctype: "Lead", reference_name: frm.doc.name }), __("View"));
+        frappe.set_route("List", "AlphaX Email Draft", { reference_doctype: "Lead", reference_name: frm.doc.name }), group);
 }
 
 function alphax_confirm_lost(frm) {
@@ -305,4 +353,30 @@ function alphax_confirm_lost(frm) {
         });
         d.show();
     });
+}
+
+// ---------------------------------------------------------------------------
+// Safety net (0.50.1). Parts of this form come from AlphaX's shared desk scripts. If the browser still runs an
+// older cached copy, a missing helper must not break the form: an error here would also stop ERPNext's own
+// form script (Create / Action menus). Missing helpers -> one "please reload" note; any error -> console only.
+// ---------------------------------------------------------------------------
+function alphax_ready(names) {
+    const missing = (names || []).filter((n) => typeof window[n] !== "function");
+    if (missing.length && !window.__ax_reload_noted) {
+        window.__ax_reload_noted = true;
+        console.warn("AlphaX CRM: shared desk scripts are out of date; missing", missing);
+        frappe.msgprint({
+            title: __("Please reload"), indicator: "orange",
+            message: __("AlphaX CRM was updated and this browser is still using the previous version. Press <b>Ctrl + Shift + R</b> (Mac: <b>Cmd + Shift + R</b>) to load the new version."),
+        });
+    }
+    return !missing.length;
+}
+
+function alphax_guard(label, fn) {
+    try {
+        return fn();
+    } catch (e) {
+        console.error(`AlphaX CRM: ${label} failed`, e);
+    }
 }

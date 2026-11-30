@@ -5,6 +5,8 @@ import frappe
 from frappe import _
 from frappe.utils import getdate, nowdate, date_diff
 
+from alphax_crm.crm import report_scope
+
 
 def execute(filters=None):
     filters = frappe._dict(filters or {})
@@ -43,6 +45,9 @@ def execute(filters=None):
                 latest.append(frappe._dict(reference_doctype="Lead", reference_name=lead.name,
                     agent=lead.lead_owner or lead.owner, channel=None, outcome=None, next_action=_("Contact postponed Lead"),
                     next_follow_up_date=postponed_date(lead,fallback)))
+    from alphax_crm.crm.automation import lead_owners
+
+    owners = lead_owners({(r["reference_doctype"], r["reference_name"]) for r in latest})
     today = getdate(nowdate())
     horizon = int(filters.get("within_days") or 0)
     data = []
@@ -59,6 +64,7 @@ def execute(filters=None):
             "reference_doctype": r["reference_doctype"],
             "reference_name": r["reference_name"],
             "agent": r["agent"],
+            "lead_owner": owners.get((r["reference_doctype"], r["reference_name"])),
             "last_channel": r["channel"],
             "last_outcome": r["outcome"],
             "next_action": r["next_action"],
@@ -66,11 +72,13 @@ def execute(filters=None):
             "overdue_days": overdue_by if overdue_by > 0 else 0,
             "state": _("Overdue") if overdue_by > 0 else (_("Due today") if overdue_by == 0 else _("Upcoming")),
         })
+    data = report_scope.filter_rows(filters, data, "Lead", "reference_name", doctype_key="reference_doctype")
     data.sort(key=lambda x: x["next_follow_up_date"])
 
     columns = [
         {"label": _("Type"), "fieldname": "reference_doctype", "fieldtype": "Data", "width": 110},
         {"label": _("Record"), "fieldname": "reference_name", "fieldtype": "Dynamic Link", "options": "reference_doctype", "width": 150},
+        {"label": _("Lead Owner"), "fieldname": "lead_owner", "fieldtype": "Link", "options": "User", "width": 160},
         {"label": _("Agent"), "fieldname": "agent", "fieldtype": "Link", "options": "User", "width": 160},
         {"label": _("Last Channel"), "fieldname": "last_channel", "fieldtype": "Data", "width": 100},
         {"label": _("Last Outcome"), "fieldname": "last_outcome", "fieldtype": "Data", "width": 120},

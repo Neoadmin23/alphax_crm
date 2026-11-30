@@ -36,6 +36,9 @@ def execute(filters=None):
         extra_filters=extra_filters,
     )
 
+    from alphax_crm.crm import report_scope
+
+    records = report_scope.filter_rows(filters, records, target, "name")
     today = getdate(nowdate())
     agg = {}
     for r in records:

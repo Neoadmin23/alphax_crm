@@ -31,6 +31,9 @@ def execute(filters=None):
     base_conditions = {}
     if filters.get("territory"):
         base_conditions["territory"] = filters.territory
+    from alphax_crm.crm import report_scope
+
+    report_scope.restrict(filters, "Opportunity", base_conditions)
 
     closed_conditions = dict(base_conditions)
     closed_conditions["transaction_date"] = ["between", [filters.from_date, filters.to_date]]

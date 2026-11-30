@@ -1,10 +1,10 @@
 app_name = "alphax_crm"
-app_title = "AlphaX CRM v0.45.1"
+app_title = "AlphaX CRM v0.52.0"
 app_publisher = "Neotec Integrated Solutions"
 app_description = "Compliance-grade CRM automation for AlphaX on Frappe/ERPNext."
 app_email = "support@neotec.ai"
 app_license = "Proprietary"
-app_version = "0.45.1"
+app_version = "0.52.0"
 
 # Requires ERPNext (Lead / Opportunity / CRM doctypes)
 required_apps = ["erpnext"]
@@ -12,15 +12,34 @@ required_apps = ["erpnext"]
 # ------------------------------------------------------------------------------
 # Global assets
 # ------------------------------------------------------------------------------
+def _asset(path):
+    """/assets URL with a fingerprint of the file's contents (0.52.0). Plain /assets URLs are cached by browsers
+    and proxies, so after an update a desk could keep running the previous copy of these shared scripts while the
+    form scripts were already new -- one missing function then stopped the Lead toolbar (and ERPNext's own
+    Create / Action menus). A new fingerprint on every change makes browsers fetch the new copy."""
+    import hashlib
+    import os
+
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "public", path), "rb") as f:
+            return f"/assets/alphax_crm/{path}?v={hashlib.md5(f.read()).hexdigest()[:12]}"
+    except OSError:
+        return f"/assets/alphax_crm/{path}"
+
+
 app_include_js = [
-    "/assets/alphax_crm/js/alphax_postponed.js",
-    "/assets/alphax_crm/js/alphax_call.js",
-    "/assets/alphax_crm/js/alphax_ai_assistant.js",
-    "/assets/alphax_crm/js/alphax_ai_writing.js",
+    _asset("js/alphax_postponed.js"),
+    _asset("js/alphax_call.js"),
+    _asset("js/alphax_ai_assistant.js"),
+    _asset("js/alphax_ai_writing.js"),
+    _asset("js/alphax_report_scope.js"),
+    _asset("js/alphax_reminders.js"),
+    _asset("js/alphax_followup_hub.js"),
 ]
 
 # AI writing-tools config (spell check / translate) sent to the desk once per session
-boot_session = ["alphax_crm.ai.writing.boot_session", "alphax_crm.crm.workflow.boot_session"]
+boot_session = ["alphax_crm.ai.writing.boot_session", "alphax_crm.crm.workflow.boot_session",
+                "alphax_crm.crm.report_scope.boot_session"]
 
 # ------------------------------------------------------------------------------
 # Client scripts
@@ -116,6 +135,8 @@ scheduler_events = {
         # WF-02 (24/72 working hours) and notifications queued outside business hours
         "5 * * * *": ["alphax_crm.crm.workflow.wf02_hourly"],
         "*/5 * * * *": ["alphax_crm.crm.automation.flush_outbox"],
+        # follow-up meeting reminders (pop-up + email), to the minute
+        "* * * * *": ["alphax_crm.crm.schedule.run_due_reminders"],
     },
 }
 
@@ -169,3 +190,13 @@ scheduler_events["daily_long"].append("alphax_crm.crm.commercial.snapshot_foreca
 doctype_js["AlphaX Automation Log"] = "public/js/automation_log.js"
 doc_events["Quotation"]["on_update"].append("alphax_crm.crm.sales_desk.resolve_missing_quote")
 doc_events["Quotation"]["on_cancel"].append("alphax_crm.crm.sales_desk.reconcile_cancelled_quote")
+
+# 0.49: follow-up scheduling (Teams-style meetings + reminders)
+scheduler_events["daily_long"].append("alphax_crm.crm.schedule.extend_reminders")
+
+# 0.50: follow-ups in one place -- Lead > Connections shows its follow-ups and scheduled follow-ups
+override_doctype_dashboards = globals().get("override_doctype_dashboards", {})
+override_doctype_dashboards["Lead"] = "alphax_crm.crm.followup_hub.lead_dashboard"
+
+# 0.52: meeting capture -- real times, attendance, recordings and transcripts from Teams / Zoom / Meet / Webex
+scheduler_events["hourly"] = scheduler_events.get("hourly", []) + ["alphax_crm.crm.meeting_capture.capture_pending"]

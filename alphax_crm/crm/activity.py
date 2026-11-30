@@ -7,6 +7,16 @@ from frappe.utils import now_datetime, cint
 from alphax_crm.crm.utils import get_settings, log_error
 
 
+def owner_line(reference_doctype, reference_name):
+    """'Lead Owner: …' line added to every activity AlphaX writes on a timeline."""
+    from alphax_crm.crm.automation import lead_owner_of, owner_label
+
+    owner = lead_owner_of(reference_doctype, reference_name)
+    if not owner:
+        return ""
+    return f'<br><span style="color:#6b7280">{frappe._("Lead Owner")}: {frappe.utils.escape_html(owner_label(owner))}</span>'
+
+
 # ---------------------------------------------------------------------------
 # Call logging  (provider-independent; records a call as a phone Communication
 # so it appears in the document's activity timeline as call history)
@@ -31,6 +41,7 @@ def log_call(reference_doctype, reference_name, call_type="Outgoing", status="Co
     content = f"<b>{call_type} call — {status}</b>{dur_txt}"
     if body:
         content += "<br>" + frappe.utils.escape_html(body)
+    content += owner_line(reference_doctype, reference_name)
 
     comm = frappe.get_doc(
         {
@@ -182,6 +193,10 @@ def record_transition(ref_dt, ref_name, field_label, from_value, to_value, chang
         log.to_value = to_value or ""
         log.changed_by = changed_by or frappe.session.user
         log.changed_on = now
+        if log.meta.has_field("lead_owner"):
+            from alphax_crm.crm.automation import lead_owner_of
+
+            log.lead_owner = lead_owner_of(ref_dt, ref_name)
         if gap_days is not None:
             log.days_since_previous = gap_days
         log.flags.ignore_permissions = True

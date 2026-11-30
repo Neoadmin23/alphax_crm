@@ -133,3 +133,6 @@ frappe.query_reports["AlphaX Source Performance BI"] = {
 		});
 	},
 };
+
+// Common filters: Lead Stage / Status, Date Based On, extra fields (AlphaX CRM Settings > 9.2)
+window.alphax_report_scope && window.alphax_report_scope("AlphaX Source Performance BI", {"doctype": "Lead"});
