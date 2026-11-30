@@ -27,3 +27,6 @@ frappe.query_reports["AlphaX Stage Duration Report"] = {
 		},
 	],
 };
+
+// Common filters: Lead Stage / Status, Date Based On, extra fields (AlphaX CRM Settings > 9.2)
+window.alphax_report_scope && window.alphax_report_scope("AlphaX Stage Duration Report", {"doctype": "Lead"});

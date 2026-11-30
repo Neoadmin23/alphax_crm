@@ -291,7 +291,9 @@ def deliver(log):
 
 
 def _send_email(log, emails):
-	content = frappe.utils.markdown(log.message or "")
+	from alphax_crm.crm.emails import with_document_footer
+
+	content = with_document_footer(frappe.utils.markdown(log.message or ""), log.lead, log.reference_doctype, log.reference_name)
 	if (log.lead and log.log_on_timeline) or (log.reference_doctype and log.reference_name):
 		parent_dt, parent_name = ("Lead", log.lead) if log.lead and log.log_on_timeline else (log.reference_doctype, log.reference_name)
 		comm = frappe.get_doc({
@@ -428,6 +430,84 @@ def quotations_for_lead(lead_name, filters=None, fields=("name",)):
 	rows = frappe.get_all("Quotation", filters={"name": ["in", list(or_names)]},
 		fields=list(dict.fromkeys([*fields, "quotation_to", "party_name", "opportunity"])), order_by="creation desc")
 	return [frappe._dict({f: row.get(f) for f in fields}) for row in rows if lead_for_quotation(row) == lead_name]
+
+
+def lead_of(doctype, name) -> str | None:
+	"""The Lead behind a Lead / Opportunity / Quotation / AlphaX PreLead record."""
+	if not doctype or not name:
+		return None
+	if doctype == "Lead":
+		return name
+	if doctype == "Quotation":
+		return lead_for_quotation(name)
+	from alphax_crm.crm.report_scope import leads_for
+
+	return leads_for(doctype, [name]).get(name)
+
+
+def lead_owner_of(doctype, name) -> str | None:
+	"""Lead Owner for any CRM record: the owner of the Lead it belongs to, else the record's own owner
+	field (Opportunity Owner / PreLead Owner), else whoever created it."""
+	if not doctype or not name or not frappe.db.exists(doctype, name):
+		return None
+	lead = lead_of(doctype, name)
+	if lead and frappe.db.exists("Lead", lead):
+		row = frappe.db.get_value("Lead", lead, ["lead_owner", "owner"], as_dict=True) or {}
+		if row.get("lead_owner") or row.get("owner"):
+			return row.get("lead_owner") or row.get("owner")
+	meta = frappe.get_meta(doctype)
+	for f in ("lead_owner", "opportunity_owner", "prospect_owner"):
+		if meta.has_field(f):
+			v = frappe.db.get_value(doctype, name, f)
+			if v:
+				return v
+	return frappe.db.get_value(doctype, name, "owner")
+
+
+def lead_owners(pairs) -> dict:
+	"""{(doctype, name): lead owner} for many records at once (reports). A display column only: a
+	failed lookup is logged and leaves the column blank instead of stopping the report."""
+	try:
+		return _lead_owners(pairs)
+	except Exception:
+		log_error("lead owners lookup")
+		return {}
+
+
+def _lead_owners(pairs) -> dict:
+	from alphax_crm.crm.report_scope import leads_for
+
+	by_dt = {}
+	for dt, name in pairs:
+		if dt and name:
+			by_dt.setdefault(dt, set()).add(name)
+	lead_of_rec = {}
+	for dt, names in by_dt.items():
+		for rec, lead in leads_for(dt, list(names)).items():
+			lead_of_rec[(dt, rec)] = lead
+	leads = {l for l in lead_of_rec.values() if l}
+	owner_of_lead = {r.name: (r.lead_owner or r.owner) for r in frappe.get_all("Lead",
+		filters={"name": ["in", list(leads)]}, fields=["name", "lead_owner", "owner"], limit_page_length=0)} if leads else {}
+	out = {}
+	for dt, names in by_dt.items():
+		own_field = next((f for f in ("opportunity_owner", "prospect_owner", "lead_owner") if frappe.get_meta(dt).has_field(f)), None)
+		own = {}
+		missing = [n for n in names if not owner_of_lead.get(lead_of_rec.get((dt, n)))]
+		if missing:
+			fields = ["name", "owner"] + ([own_field] if own_field else [])
+			own = {r.name: (r.get(own_field) if own_field else None) or r.owner for r in frappe.get_all(dt,
+				filters={"name": ["in", missing]}, fields=fields, limit_page_length=0)}
+		for n in names:
+			out[(dt, n)] = owner_of_lead.get(lead_of_rec.get((dt, n))) or own.get(n)
+	return out
+
+
+def owner_label(user) -> str:
+	"""'Full Name (user@x)' for messages, or ''."""
+	if not user:
+		return ""
+	full = frappe.utils.get_fullname(user)
+	return f"{full} ({user})" if full and full != user else user
 
 
 def lead_for_quotation(q) -> str | None:

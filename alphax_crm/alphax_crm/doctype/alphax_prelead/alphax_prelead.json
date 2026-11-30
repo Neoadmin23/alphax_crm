@@ -25,6 +25,7 @@
   "city",
   "job_title",
   "followup_section",
+  "followup_hub_html",
   "follow_up_date",
   "last_contacted_on",
   "follow_up_notes",
@@ -92,7 +93,7 @@
    "label": "Created By",
    "options": "User",
    "read_only": 1,
-   "description": "The actual record creator, from Frappe's own system tracking \u2014 distinct from PreLead Owner above, which can be reassigned to someone else later while this never changes."
+   "description": "The actual record creator, from Frappe's own system tracking — distinct from PreLead Owner above, which can be reassigned to someone else later while this never changes."
   },
   {
    "fieldname": "website",
@@ -152,6 +153,11 @@
    "fieldname": "followup_section",
    "fieldtype": "Section Break",
    "label": "Follow-up"
+  },
+  {
+   "fieldname": "followup_hub_html",
+   "fieldtype": "HTML",
+   "label": "Follow-ups"
   },
   {
    "fieldname": "follow_up_date",
@@ -216,7 +222,7 @@
    "fieldtype": "Data",
    "label": "Created Lead",
    "read_only": 1,
-   "description": "Plain text, not a Link \u2014 deliberately, so this record and the Lead it created can each be deleted independently without Frappe's link-integrity check blocking either one. If the Lead named here has since been deleted, this just shows a name that no longer resolves to anything; nothing here auto-updates."
+   "description": "Plain text, not a Link — deliberately, so this record and the Lead it created can each be deleted independently without Frappe's link-integrity check blocking either one. If the Lead named here has since been deleted, this just shows a name that no longer resolves to anything; nothing here auto-updates."
   },
   {
    "fieldname": "converted",
@@ -232,7 +238,7 @@
    "read_only": 1,
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "description": "Set when auto-converting to Lead fails (e.g. a required Lead field is missing). Stays set \u2014 and the reason stays visible below \u2014 until the underlying issue is fixed and the status is set again to retry."
+   "description": "Set when auto-converting to Lead fails (e.g. a required Lead field is missing). Stays set — and the reason stays visible below — until the underlying issue is fixed and the status is set again to retry."
   },
   {
    "fieldname": "conversion_error",
@@ -258,7 +264,7 @@
    "group": "CRM"
   }
  ],
- "modified": "2026-01-01 00:00:00.000000",
+ "modified": "2026-11-25 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "AlphaX CRM",
  "name": "AlphaX PreLead",

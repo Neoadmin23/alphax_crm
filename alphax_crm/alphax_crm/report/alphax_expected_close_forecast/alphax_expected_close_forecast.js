@@ -22,3 +22,6 @@ frappe.query_reports["AlphaX Expected Close Forecast"] = {
     }
 ]
 };
+
+// Common filters: Lead Stage / Status, Date Based On, extra fields (AlphaX CRM Settings > 9.2)
+window.alphax_report_scope && window.alphax_report_scope("AlphaX Expected Close Forecast", {"doctype": "Opportunity"});

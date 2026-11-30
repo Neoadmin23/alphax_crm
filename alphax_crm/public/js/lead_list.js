@@ -18,14 +18,17 @@
             }
             listview.page.add_inner_button(
                 __("Ask AI"),
-                () => window.alphax_open_ai_assistant(window.alphax_ai_list_context("Lead")),
+                () => typeof window.alphax_open_ai_assistant === "function"
+                    ? window.alphax_open_ai_assistant(window.alphax_ai_list_context("Lead"))
+                    : frappe.msgprint(__("AlphaX CRM was updated. Press Ctrl + Shift + R to reload.")),
                 __("AlphaX")
             );
         },
         get_indicator(doc) {
             // Postponed Leads: grey while waiting, orange when due today, red when overdue with no activity.
             // Everything else keeps ERPNext's own colours.
-            if (["Both", "List view"].includes(window.alphax_postponed_mode())) {
+            if (typeof window.alphax_postponed_mode === "function" && typeof window.alphax_postponed_state === "function"
+                && ["Both", "List view"].includes(window.alphax_postponed_mode())) {
                 const s = window.alphax_postponed_state(doc);
                 if (s) return [s.list_label, s.color, "status,=," + doc.status];
             }

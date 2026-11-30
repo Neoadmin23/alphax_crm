@@ -41,6 +41,9 @@ def execute(filters=None):
         prelead_conditions["source"] = filters.source
         lead_conditions["source"] = filters.source
 
+    from alphax_crm.crm import report_scope
+
+    report_scope.restrict(filters, "Lead", lead_conditions)
     preleads = frappe.get_all(
         "AlphaX PreLead", filters=prelead_conditions, fields=["source", "converted"], limit_page_length=0
     )
@@ -96,4 +99,7 @@ def execute(filters=None):
         {"label": _("Leads Won"), "fieldname": "leads_won", "fieldtype": "Int", "width": 90},
         {"label": _("Lead Win %"), "fieldname": "lead_win_rate", "fieldtype": "Percent", "width": 100},
     ]
-    return columns, data
+    message = report_scope.describe(filters, "Lead")
+    if message:
+        message += " " + _("These filters apply to the Lead columns; PreLead columns count every PreLead in the period.")
+    return columns, data, message or None

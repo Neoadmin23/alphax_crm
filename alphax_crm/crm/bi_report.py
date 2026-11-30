@@ -282,6 +282,20 @@ def unit_fallback_map(lead_names):
     return out
 
 
+def scoped_lead_names(filters):
+    """Business Unit / Sub Service names intersected with the common report filters (Lead Stage, Lead
+    Status, Date Based On, extra fields -- crm/report_scope.py), or None when neither applies."""
+    from alphax_crm.crm import report_scope
+
+    unit = unit_filter_names(filters)
+    scope = report_scope.allowed(filters, "Lead")
+    if unit is None:
+        return scope
+    if scope is None:
+        return unit
+    return set(unit) & set(scope)
+
+
 def lead_dimension_filters(filters):
     """Direct frappe.get_all filter dict for querying Lead itself (used for
     the New Leads metric, and for Report 2's current-snapshot stage
@@ -291,7 +305,7 @@ def lead_dimension_filters(filters):
     for fieldname in ("lead_owner", "source", "city", "country"):
         if filters.get(fieldname):
             conditions[fieldname] = filters.get(fieldname)
-    names = unit_filter_names(filters)
+    names = scoped_lead_names(filters)
     if names is not None:
         conditions["name"] = ["in", list(names) or ["__no_match__"]]
     return conditions
@@ -344,7 +358,7 @@ def passes_dimension_filters(lead_row, filters):
         ("city", "city"),
         ("country", "country"),
     ]
-    names = unit_filter_names(filters)
+    names = scoped_lead_names(filters)
     if names is not None and lead_row.get("name") not in names:
         return False
     for filter_key, lead_key in checks:

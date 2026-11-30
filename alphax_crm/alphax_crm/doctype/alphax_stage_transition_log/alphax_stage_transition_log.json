@@ -14,6 +14,7 @@
   "to_value",
   "section_break_time",
   "changed_by",
+  "lead_owner",
   "changed_on",
   "days_since_previous"
  ],
@@ -71,6 +72,17 @@
    "options": "User"
   },
   {
+   "fieldname": "lead_owner",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "Lead Owner",
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "search_index": 1,
+   "description": "Owner of the Lead this activity belongs to (set automatically; for an Opportunity or PreLead, the owner of its Lead, else its own owner).",
+   "in_list_view": 1
+  },
+  {
    "fieldname": "changed_on",
    "fieldtype": "Datetime",
    "in_list_view": 1,
@@ -89,7 +101,7 @@
  "index_web_pages_for_search": 1,
  "in_create": 1,
  "links": [],
- "modified": "2026-09-20 00:00:00.000000",
+ "modified": "2026-11-25 15:30:00.000000",
  "modified_by": "Administrator",
  "module": "AlphaX CRM",
  "name": "AlphaX Stage Transition Log",

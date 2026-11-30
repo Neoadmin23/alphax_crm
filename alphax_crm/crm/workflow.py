@@ -96,6 +96,9 @@ def lead_validate(doc, settings):
 	protect_stage_from_core(doc, settings)
 	sync_stage_and_status(doc, settings)
 	enforce_approved_stage(doc, settings)
+	from alphax_crm.crm import process_stages
+
+	process_stages.enforce(doc, settings)  # Quotation / Lost Quotation are set by the process only
 	enforce_postponed_date(doc, settings)
 	if doc.get(STAGE) == "Contract Under Signing" and doc.get("custom_contract"):
 		frappe.throw(_("Clear Contract while the contract is under signing. Set it to Signed when marking the Lead Won."))
@@ -846,6 +849,8 @@ def boot_session(bootinfo):
 			"lost_quotation": (settings.get("lost_quotation_stage_value") or "Lost Quotation").strip(),
 			"require_next_contact": cint(settings.get("postponed_require_next_contact", 1)),
 			"postponed_highlight": settings.get("postponed_highlight") or "Both",
+			"process_stage_guard": 1 if settings.get("process_stage_guard_enabled") is None
+				else cint(settings.get("process_stage_guard_enabled")),
 		}
 	except Exception:
 		pass

@@ -39,6 +39,9 @@ def execute(filters=None):
     lead_meta = frappe.get_meta("Lead")
     extra = [e for e in extra if lead_meta.has_field(e["fieldname"])]
     apply_dimension_filters("Lead", conditions, filters)
+    from alphax_crm.crm import report_scope
+
+    report_scope.restrict(filters, "Lead", conditions)
 
     base_fields = [
         "name", "lead_name", "company_name", "status", "lead_owner", "creation",

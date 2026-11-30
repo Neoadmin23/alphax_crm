@@ -20,7 +20,8 @@ PREFIX = "AlphaX - "
 CHILD_DT = "AlphaX Email Rule"
 TABLE = "email_rules"
 
-COMMON_VARS = "lead (all Lead fields), lead_name, quotation (all Quotation fields, when there is one), link"
+COMMON_VARS = ("lead (all Lead fields), lead_name, lead_owner, lead_owner_name, quotation (all Quotation fields, "
+	"when there is one), link")
 QUOTATION_VARS = "quotation_no, quotation_date, valid_till, amount, party"
 
 _QUOTATION_TABLE = (
@@ -219,6 +220,12 @@ def _context(context, lead=None, reference=None):
 	if reference and reference[0] == "Quotation" and "quotation" not in ctx and frappe.db.exists("Quotation", reference[1]):
 		ctx["quotation"] = frappe.get_doc("Quotation", reference[1]).as_dict()
 	ctx.setdefault("quotation", None)
+	from alphax_crm.crm.automation import lead_owner_of
+
+	owner = ctx["lead"].get("lead_owner") or ctx["lead"].get("owner") if ctx["lead"] else (
+		lead_owner_of(*reference) if reference and reference[1] else None)
+	ctx.setdefault("lead_owner", owner or "")
+	ctx.setdefault("lead_owner_name", frappe.utils.get_fullname(owner) if owner else "")
 	target = reference if reference and reference[1] else (("Lead", lead) if lead else None)
 	ctx.setdefault("link", get_url_to_form(*target) if target else frappe.utils.get_url("/app"))
 	ctx.setdefault("link_label", f"{_(target[0])} {target[1]}" if target else "AlphaX CRM")
@@ -278,3 +285,45 @@ def preview(rule):
 	if not out:
 		frappe.throw(_("Unknown notification {0}").format(rule))
 	return out
+
+
+def with_document_footer(html, lead=None, reference_doctype=None, reference_name=None):
+	try:
+		return _document_footer(html, lead, reference_doctype, reference_name)
+	except Exception:
+		frappe.log_error(title="AlphaX CRM: email document footer", message=frappe.get_traceback())
+		return html or ""
+
+
+def _document_footer(html, lead=None, reference_doctype=None, reference_name=None):
+	"""Every AlphaX email / in-app notification ends with a link to each document it is about
+	(the Lead and, when different, the Quotation / Opportunity / other record) and the Lead Owner.
+	Added at send time, so edited Email Templates and messages queued before an upgrade get it too.
+	A link already in the message is not repeated."""
+	from alphax_crm.crm.automation import lead_owner_of, owner_label
+
+	html = html or ""
+	targets = []
+	if lead and frappe.db.exists("Lead", lead):
+		targets.append(("Lead", lead))
+	if reference_doctype and reference_name and (reference_doctype, reference_name) not in targets \
+			and frappe.db.exists(reference_doctype, reference_name):
+		targets.append((reference_doctype, reference_name))
+	if not targets:
+		return html
+	links = []
+	for dt, name in targets:
+		url = get_url_to_form(dt, name)
+		if url in html:
+			continue
+		links.append(f'<a href="{url}">{frappe.utils.escape_html(_("Open {0} {1}").format(_(dt), name))}</a>')
+	owner = lead_owner_of(*targets[0])
+	lines = []
+	if owner and "alphax-owner-line" not in html:
+		lines.append(f'<span class="alphax-owner-line">{_("Lead Owner")}: <b>{frappe.utils.escape_html(owner_label(owner))}</b></span>')
+	if links:
+		lines.append(" · ".join(links))
+	if not lines:
+		return html
+	return html + ('<hr style="border:none;border-top:1px solid #e5e7eb;margin:16px 0 8px">'
+		f'<p style="font-size:12px;color:#4b5563;margin:0">{"<br>".join(lines)}</p>')

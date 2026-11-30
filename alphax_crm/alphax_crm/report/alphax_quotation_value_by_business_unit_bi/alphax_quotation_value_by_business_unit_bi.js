@@ -129,3 +129,6 @@ frappe.query_reports["AlphaX Quotation Value by Business Unit BI"] = {
 		});
 	},
 };
+
+// Common filters: Lead Stage / Status, Date Based On, extra fields (AlphaX CRM Settings > 9.2)
+window.alphax_report_scope && window.alphax_report_scope("AlphaX Quotation Value by Business Unit BI", {"doctype": "Lead"});

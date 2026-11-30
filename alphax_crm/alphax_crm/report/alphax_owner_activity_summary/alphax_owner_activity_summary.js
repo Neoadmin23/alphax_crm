@@ -10,17 +10,8 @@ frappe.query_reports["AlphaX Owner Activity Summary"] = {
         },
         { fieldname: "only_overdue", label: __("Only With Overdue"), fieldtype: "Check" },
     ],
-    onload: function (report) {
-        const map = { Lead: "Lead", Opportunity: "Opportunity", PreLead: "AlphaX PreLead" };
-        const target = map[(report.get_filter_value && report.get_filter_value("document_type")) || "Lead"];
-        frappe.call("alphax_crm.crm.tasks.get_monitor_fields", { target: target }).then((r) => {
-            (r.message || []).forEach((mf) => {
-                if (!mf.as_filter) return;
-                if (report.get_filter && report.get_filter(mf.fieldname)) return;
-                const df = { fieldname: mf.fieldname, label: mf.label, fieldtype: mf.fieldtype === "Link" ? "Link" : "Data" };
-                if (mf.fieldtype === "Link") df.options = mf.options;
-                report.page.add_field(df);
-            });
-        });
-    },
+    // Extra field filters come from alphax_report_scope (AlphaX CRM Settings > 9.2).
 };
+
+// Common filters: Lead Stage / Status, Date Based On, extra fields (AlphaX CRM Settings > 9.2)
+window.alphax_report_scope && window.alphax_report_scope("AlphaX Owner Activity Summary", {"doctype": "Lead"});
