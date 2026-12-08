@@ -1,0 +1,144 @@
+{
+ "doctype": "Workflow",
+ "name": "Lead Approval -CRM",
+ "workflow_name": "Lead Approval -CRM",
+ "document_type": "Lead",
+ "is_active": 1,
+ "override_status": 0,
+ "send_email_alert": 0,
+ "workflow_state_field": "workflow_state",
+ "states": [
+  {
+   "state": "Draft",
+   "doc_status": "0",
+   "allow_edit": "CRM Initiator",
+   "send_email": 1,
+   "is_optional_state": 0,
+   "avoid_status_override": 0
+  },
+  {
+   "state": "Pending Approval",
+   "doc_status": "0",
+   "allow_edit": "Sales Manager",
+   "send_email": 1,
+   "is_optional_state": 0,
+   "avoid_status_override": 0
+  },
+  {
+   "state": "Returned for Correction",
+   "doc_status": "0",
+   "allow_edit": "All",
+   "send_email": 1,
+   "is_optional_state": 0,
+   "avoid_status_override": 0
+  },
+  {
+   "state": "Approved",
+   "doc_status": "0",
+   "allow_edit": "All",
+   "send_email": 1,
+   "is_optional_state": 0,
+   "avoid_status_override": 0
+  },
+  {
+   "state": "Cancelled",
+   "doc_status": "0",
+   "allow_edit": "Sales Manager",
+   "send_email": 1,
+   "is_optional_state": 0,
+   "avoid_status_override": 0
+  }
+ ],
+ "transitions": [
+  {
+   "state": "Draft",
+   "action": "Submit for Approval",
+   "next_state": "Pending Approval",
+   "allowed": "CRM Initiator",
+   "condition": "doc.alphax_dq_score >= 95",
+   "allow_self_approval": 1,
+   "send_email_to_creator": 0
+  },
+  {
+   "state": "Draft",
+   "action": "Approve",
+   "next_state": "Approved",
+   "allowed": "Sales Manager",
+   "condition": "doc.alphax_dq_score >= 95",
+   "allow_self_approval": 1,
+   "send_email_to_creator": 0
+  },
+  {
+   "state": "Pending Approval",
+   "action": "Approve",
+   "next_state": "Approved",
+   "allowed": "Sales Manager",
+   "condition": "",
+   "allow_self_approval": 1,
+   "send_email_to_creator": 0
+  },
+  {
+   "state": "Pending Approval",
+   "action": "Return for Correction",
+   "next_state": "Returned for Correction",
+   "allowed": "Sales Manager",
+   "condition": "",
+   "allow_self_approval": 1,
+   "send_email_to_creator": 0
+  },
+  {
+   "state": "Returned for Correction",
+   "action": "Resubmit for Approval",
+   "next_state": "Pending Approval",
+   "allowed": "CRM Initiator",
+   "condition": "doc.alphax_dq_score >= 95",
+   "allow_self_approval": 1,
+   "send_email_to_creator": 0
+  },
+  {
+   "state": "Approved",
+   "action": "Reopen for Correction",
+   "next_state": "Returned for Correction",
+   "allowed": "CRM Initiator",
+   "condition": "",
+   "allow_self_approval": 1,
+   "send_email_to_creator": 0
+  },
+  {
+   "state": "Draft",
+   "action": "Cancel Lead",
+   "next_state": "Cancelled",
+   "allowed": "Sales Manager",
+   "condition": "",
+   "allow_self_approval": 1,
+   "send_email_to_creator": 0
+  },
+  {
+   "state": "Pending Approval",
+   "action": "Cancel Lead",
+   "next_state": "Cancelled",
+   "allowed": "Sales Manager",
+   "condition": "",
+   "allow_self_approval": 1,
+   "send_email_to_creator": 0
+  },
+  {
+   "state": "Returned for Correction",
+   "action": "Cancel Lead",
+   "next_state": "Cancelled",
+   "allowed": "Sales Manager",
+   "condition": "",
+   "allow_self_approval": 1,
+   "send_email_to_creator": 0
+  },
+  {
+   "state": "Approved",
+   "action": "Cancel Lead",
+   "next_state": "Cancelled",
+   "allowed": "Sales Manager",
+   "condition": "",
+   "allow_self_approval": 1,
+   "send_email_to_creator": 0
+  }
+ ]
+}
