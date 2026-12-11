@@ -17,3 +17,30 @@ frappe.ui.form.on("Quotation", {
         }, __("AlphaX AI"));
     },
 });
+
+
+// 0.52.2: a quotation can be made only for an approved Lead (checked again on save / approve / submit).
+function alphax_quotation_gate(frm) {
+    if (frm.doc.docstatus !== 0 || frm.doc.quotation_to !== "Lead" || !frm.doc.party_name) {
+        frm.dashboard && frm.dashboard.clear_comment && frm.__ax_gate && frm.dashboard.clear_comment();
+        frm.__ax_gate = false;
+        return;
+    }
+    frappe.call({ method: "alphax_crm.crm.process_stages.quotation_gate", args: { lead: frm.doc.party_name } }).then((r) => {
+        const g = r.message || {};
+        if (g.allowed) { frm.__ax_gate = false; return; }
+        frm.__ax_gate = true;
+        frm.dashboard.add_comment(__("Lead {0} is not approved (state: {1}). This quotation cannot be saved, approved or submitted until it is.",
+            [frappe.utils.escape_html(frm.doc.party_name), frappe.utils.escape_html(g.state || "")]), "red", true);
+        if (frm.is_new() && !frm.__ax_gate_told) {
+            frm.__ax_gate_told = true;
+            frappe.msgprint({ title: g.title, message: g.message, indicator: "red" });
+        }
+    });
+}
+
+frappe.ui.form.on("Quotation", {
+    onload_post_render(frm) { try { alphax_quotation_gate(frm); } catch (e) { console.warn("AlphaX quotation gate", e); } },
+    party_name(frm) { frm.__ax_gate_told = false; try { alphax_quotation_gate(frm); } catch (e) { console.warn(e); } },
+    quotation_to(frm) { try { alphax_quotation_gate(frm); } catch (e) { console.warn(e); } },
+});

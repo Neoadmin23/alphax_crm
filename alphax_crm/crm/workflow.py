@@ -302,11 +302,17 @@ def quotation_validate(doc, method=None):
 	settings = get_settings()
 	lead = auto.lead_for_quotation(doc)
 	_stash(doc, lead)
+	from alphax_crm.crm import process_stages
+
+	process_stages.check_quotation(doc, settings)  # 0.52.2: only for an approved Lead
 	if lead and cint(settings.get("wf03_require_valid_till", 1)) and not doc.get("valid_till"):
 		frappe.throw(_("Valid Till is mandatory on a Quotation linked to a Lead ({0}).").format(lead), title=_("Valid Till Required"))
 
 
 def quotation_before_submit(doc, method=None):
+	from alphax_crm.crm import process_stages
+
+	process_stages.check_quotation(doc, force=True)  # 0.52.2: never submit for an unapproved Lead
 	_stash(doc, auto.lead_for_quotation(doc))
 
 
@@ -343,18 +349,136 @@ def quotation_on_cancel(doc, method=None):
 	_restore(doc, _("the Quotation was cancelled"))
 
 
-def _wf03_move_lead(doc, lead, settings):
+EARLIER_THAN_QUOTATION = {"lead", "interested", "qualified lead", "open", "replied", "opportunity"}
+
+
+def _wf03_move_lead(doc, lead, settings, reason=None):
 	"""Lead still at an earlier stage -> move to Quotation (logged); otherwise keep its stage."""
 	before = doc.flags.get("alphax_lead_stage") or frappe.db.get_value("Lead", lead, STAGE)
 	target = "Quotation"
 	b = (before or "").strip().lower()
-	earlier = b in {"lead", "interested", "qualified lead", "open", "replied", "opportunity"}
+	earlier = b in EARLIER_THAN_QUOTATION
+	submitted = cint(doc.get("docstatus")) == 1
 	if earlier and cint(settings.get("wf03_move_lead_to_quotation", 1)):
-		frappe.db.set_value("Lead", lead, STAGE, before, update_modified=False)  # undo core's silent change first
-		set_stage_system(lead, target, _("Quotation {0} was submitted (WF-03)").format(doc.name), ("Quotation", doc.name),
-			"WF-03 Lead moved to Quotation")
-	elif before and frappe.db.get_value("Lead", lead, STAGE) != before:
+		if submitted:
+			frappe.db.set_value("Lead", lead, STAGE, before, update_modified=False)  # undo core's silent change first
+		set_stage_system(lead, target, reason or _("Quotation {0} was submitted (WF-03)").format(doc.name),
+			("Quotation", doc.name), "WF-03 Lead moved to Quotation")
+		return True
+	if submitted and before and frappe.db.get_value("Lead", lead, STAGE) != before:
 		frappe.db.set_value("Lead", lead, STAGE, before, update_modified=False)
+	return False
+
+
+# ---------------------------------------------------------------------------- 0.52.1: approval workflows
+def quotation_trigger_states(settings=None) -> set:
+	"""Workflow states that count as "quotation issued" even while the quotation is still a draft
+	(approval workflows whose Approved state keeps docstatus 0). Settings 4.6, default "Approved"."""
+	settings = settings or get_settings()
+	raw = settings.get("process_stage_quotation_trigger_states")
+	if raw is None:
+		raw = "Approved"
+	return {x.strip().lower() for x in str(raw).replace(",", "\n").split("\n") if x.strip()}
+
+
+def quotation_state_field():
+	"""Fieldname holding the Quotation's workflow state, or None when no workflow is active."""
+	try:
+		from frappe.model.workflow import get_workflow_name
+
+		wf = get_workflow_name("Quotation")
+		if wf:
+			return frappe.get_cached_value("Workflow", wf, "workflow_state_field") or "workflow_state"
+	except Exception:
+		log_error("quotation workflow field")
+	return None
+
+
+def quotation_counts(q, settings=None, state_field=None) -> bool:
+	"""Does this quotation put its Lead at the Quotation stage? Submitted and not Lost, or a draft that
+	reached one of the trigger workflow states."""
+	if not q or (q.get("status") or "") == "Lost":
+		return False
+	ds = cint(q.get("docstatus"))
+	if ds == 1:
+		return True
+	if ds == 0:
+		state_field = state_field if state_field is not None else quotation_state_field()
+		state = (q.get(state_field) or "").strip().lower() if state_field else ""
+		return bool(state) and state in quotation_trigger_states(settings)
+	return False
+
+
+def quotation_on_update(doc, method=None):
+	"""Draft quotation approved through the workflow -> move the Lead to Quotation (the submit path
+	handles submitted ones)."""
+	if cint(doc.get("docstatus")) != 0:
+		return
+	try:
+		settings = get_settings()
+		field = quotation_state_field()
+		if not field or not quotation_counts(doc, settings, field):
+			return
+		lead = auto.lead_for_quotation(doc)
+		if lead and frappe.db.exists("Lead", lead):
+			_wf03_move_lead(doc, lead, settings, _('Quotation {0} reached workflow state "{1}"').format(
+				doc.name, doc.get(field)))
+	except Exception:
+		log_error("quotation approved -> lead stage")
+
+
+def leads_behind_quotation(settings=None, limit=None):
+	"""[(lead, quotation)] where the Lead sits before Quotation though a quotation for it counts."""
+	settings = settings or get_settings()
+	field = quotation_state_field()
+	fields = ["name", "quotation_to", "party_name", "opportunity", "docstatus", "status"]
+	if field and frappe.get_meta("Quotation").has_field(field):
+		fields.append(field)
+	else:
+		field = None
+	rows = frappe.get_all("Quotation", filters={"docstatus": ["<", 2], "status": ["!=", "Lost"]}, fields=fields,
+		order_by="modified desc")
+	out, seen = [], set()
+	for q in rows:
+		if not quotation_counts(q, settings, field or ""):
+			continue
+		lead = auto.lead_for_quotation(q)
+		if not lead or lead in seen:
+			continue
+		seen.add(lead)
+		stage = (frappe.db.get_value("Lead", lead, STAGE) or "").strip().lower()
+		if stage in EARLIER_THAN_QUOTATION and _lead_cleared(lead, settings):
+			out.append((lead, q.name))
+			if limit and len(out) >= limit:
+				break
+	return out
+
+
+def _lead_cleared(lead, settings):
+	try:
+		from alphax_crm.crm.process_stages import lead_approval
+
+		return lead_approval(lead, settings)[0]
+	except Exception:
+		log_error("lead approval check")
+		return True
+
+
+def reconcile_quotation_stages():
+	"""Hourly + on migrate + health-check Fix: bring Leads up to Quotation when a counting quotation
+	exists (e.g. approved before 0.52.1, or a missed hook)."""
+	settings = get_settings()
+	if not cint(settings.get("wf03_move_lead_to_quotation", 1)):
+		return 0
+	moved = 0
+	for lead, qname in leads_behind_quotation(settings):
+		try:
+			set_stage_system(lead, "Quotation", _("Quotation {0} is approved/submitted (stage brought in line)").format(qname),
+				("Quotation", qname), "WF-03 Lead moved to Quotation")
+			moved += 1
+		except Exception:
+			log_error("reconcile quotation stage")
+	return moved
 
 
 def check_lost_quotation(doc, settings):

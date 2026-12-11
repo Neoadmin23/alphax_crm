@@ -122,6 +122,35 @@ def _configuration(settings):
 		_("The approved transitions apply to all sales and manager roles.")))
 	out.append(_c("Configuration", _("Stage protection from ERPNext core"), "ok" if cint(settings.get("protect_lead_stage", 1)) else "warn",
 		_("Without it, a submitted quotation or a new Customer silently resets the Lead Stage")))
+	try:
+		behind = workflow.leads_behind_quotation(settings, limit=50)
+	except Exception:
+		behind = []
+	try:
+		from alphax_crm.setup.lead_workflow import review
+
+		wf_issues = review()
+	except Exception:
+		wf_issues = []
+	out.append(_c("Configuration", _("Lead approval workflow"), "warn" if wf_issues else "ok",
+		("; ".join(wf_issues) + ". " + _("Fix applies the simplified workflow (5 states, 10 transitions).")) if wf_issues
+		else _("Clear: every route to approval passes the data-quality check"), fix="lead_workflow" if wf_issues else None,
+		count=len(wf_issues)))
+	try:
+		from alphax_crm.crm.process_stages import gate_enabled, quotations_for_unapproved_leads
+
+		gate = gate_enabled(settings)
+		early = quotations_for_unapproved_leads(settings)
+	except Exception:
+		gate, early = True, []
+	out.append(_c("Configuration", _("Quotations only for approved Leads"), "ok" if gate and not early else "warn",
+		(_("{0} open quotations were made before their Lead was approved: {1}. They cannot be approved or submitted "
+			"until the Lead is approved.").format(len(early), ", ".join(f"{q} ({l})" for q, l in early[:10])) if early
+		else _("On")) if gate else _("Off: quotations can be made for Leads that are not approved."), count=len(early)))
+	out.append(_c("Configuration", _("Leads at \"Quotation\" when their quotation is approved"), "warn" if behind else "ok",
+		_("{0} Leads are still before \"Quotation\" although a quotation for them is approved/submitted: {1}. Click Fix.").format(
+			len(behind), ", ".join(l for l, _q in behind[:10])) if behind else _("All in line"),
+		fix="quotation_stages" if behind else None, count=len(behind)))
 
 	from alphax_crm.setup.install import _default_stage_sla_rules, missing_default_sla_rules
 
@@ -473,6 +502,18 @@ def apply_fix(fix):
 		from alphax_crm.crm.followup_hub import book_open_next_dates
 
 		book_open_next_dates()
+	elif fix == "quotation_stages":
+		workflow.reconcile_quotation_stages()
+	elif fix == "lead_workflow":
+		from alphax_crm.setup.lead_workflow import apply_simplified
+
+		result = apply_simplified()
+		if result.get("moved_from_pending_cancellation"):
+			frappe.msgprint(_("Moved to Pending Approval (were Pending Cancellation): {0}").format(
+				", ".join(result["moved_from_pending_cancellation"])))
+		if result.get("users_without_submit"):
+			frappe.msgprint(_("These users have Sales User but not CRM Initiator, so they can no longer send Leads for "
+				"approval. Give them the CRM Initiator role if they should: {0}").format(", ".join(result["users_without_submit"])))
 	elif fix == "clear_autofill":
 		bad = _autofill_suspects(settings)
 		for f in bad:

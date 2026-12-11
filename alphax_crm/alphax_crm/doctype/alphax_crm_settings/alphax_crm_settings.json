@@ -114,12 +114,19 @@
   "process_stage_section",
   "process_stage_guard_enabled",
   "process_stage_quotation_accepts",
+  "process_stage_quotation_trigger_states",
   "process_stage_msg_quotation_en",
   "process_stage_msg_quotation_ar",
   "process_stage_col",
   "process_stage_preview",
   "process_stage_msg_lost_quotation_en",
   "process_stage_msg_lost_quotation_ar",
+  "quotation_gate_section",
+  "quotation_requires_approved_lead",
+  "quotation_lead_approved_states",
+  "quotation_gate_col",
+  "quotation_lead_msg_en",
+  "quotation_lead_msg_ar",
   "schedule_section",
   "schedule_book_next_dates",
   "schedule_default_platform",
@@ -900,6 +907,14 @@
    "description": "A user may still pick \"Quotation\" by hand (for example back from Postponed) when the Lead already has a linked quotation of this kind."
   },
   {
+   "default": "Approved",
+   "depends_on": "process_stage_guard_enabled",
+   "fieldname": "process_stage_quotation_trigger_states",
+   "fieldtype": "Small Text",
+   "label": "Quotation Workflow States That Count",
+   "description": "If your quotation approval workflow keeps the quotation as a draft (for example \"Approved\" can still be reopened for correction), list those states here, one per line. Reaching one moves the Lead to \"Quotation\" just like submitting. Leave blank to move on submission only."
+  },
+  {
    "depends_on": "process_stage_guard_enabled",
    "fieldname": "process_stage_msg_quotation_en",
    "fieldtype": "Small Text",
@@ -932,6 +947,44 @@
    "fieldname": "process_stage_msg_lost_quotation_ar",
    "fieldtype": "Small Text",
    "label": "Message: Lost Quotation Picked by Hand (Arabic)"
+  },
+  {
+   "fieldname": "quotation_gate_section",
+   "fieldtype": "Section Break",
+   "label": "Quotation Needs an Approved Lead",
+   "collapsible": 0
+  },
+  {
+   "default": "1",
+   "fieldname": "quotation_requires_approved_lead",
+   "fieldtype": "Check",
+   "label": "Allow Quotations Only for Approved Leads",
+   "description": "A quotation to a Lead (directly or through its Opportunity) cannot be created, approved or submitted until the Lead approval workflow has approved the Lead. Leads created before the workflow existed are not affected."
+  },
+  {
+   "default": "Approved",
+   "depends_on": "quotation_requires_approved_lead",
+   "fieldname": "quotation_lead_approved_states",
+   "fieldtype": "Small Text",
+   "label": "Lead Workflow States That Allow a Quotation",
+   "description": "One per line. Default: Approved."
+  },
+  {
+   "fieldname": "quotation_gate_col",
+   "fieldtype": "Column Break"
+  },
+  {
+   "depends_on": "quotation_requires_approved_lead",
+   "fieldname": "quotation_lead_msg_en",
+   "fieldtype": "Small Text",
+   "label": "Message (English)",
+   "description": "Shown when a quotation is tried for a Lead that is not approved. Use {{ lead }}, {{ lead_name }} and {{ state }}. Blank = built-in text."
+  },
+  {
+   "depends_on": "quotation_requires_approved_lead",
+   "fieldname": "quotation_lead_msg_ar",
+   "fieldtype": "Small Text",
+   "label": "Message (Arabic)"
   },
   {
    "fieldname": "schedule_section",
