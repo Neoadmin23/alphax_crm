@@ -15,6 +15,7 @@ frappe.ui.form.on("Lead", {
             frm.add_custom_button(__("Activity Monitor"), () => alphax_open_activity_monitor(frm), __("AlphaX"));
             alphax_guard("activity headline", () => alphax_activity_headline(frm));
             alphax_guard("AI actions", () => alphax_sales_ai_buttons(frm));
+            alphax_guard("quotation gate", () => alphax_lead_quotation_gate(frm));
         }
     },
     onload_post_render(frm) {
@@ -379,4 +380,21 @@ function alphax_guard(label, fn) {
     } catch (e) {
         console.error(`AlphaX CRM: ${label} failed`, e);
     }
+}
+
+
+// 0.52.2: no quotation until the Lead is approved. ERPNext adds Create -> Quotation after this script,
+// so the button is swapped once the form has finished drawing.
+function alphax_lead_quotation_gate(frm) {
+    frappe.call({ method: "alphax_crm.crm.process_stages.quotation_gate", args: { lead: frm.doc.name } }).then((r) => {
+        const g = r.message || {};
+        if (g.allowed) return;
+        const swap = () => {
+            try { frm.remove_custom_button(__("Quotation"), __("Create")); } catch (e) { /* not added yet */ }
+            frm.add_custom_button(__("Quotation"), () => frappe.msgprint({ title: g.title, message: g.message, indicator: "orange" }),
+                __("Create"));
+        };
+        swap();
+        setTimeout(swap, 400);
+    });
 }

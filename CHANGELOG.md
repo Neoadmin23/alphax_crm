@@ -1,3 +1,60 @@
+# 0.52.3 — Lead approval workflow corrected and simplified
+
+**Lead Approval -CRM: 6 states / 17 transitions → 5 states / 10 transitions, same control.**
+
+Corrected:
+- Draft → "Direct Approval" (Sales User) sent Leads for approval **without the data-quality check** (≥ 95). Every route
+  into Pending Approval or Approved now passes it.
+- "Direct Approval" meant two different things (send for approval / approve) depending on the role. One name per action now.
+- Removed rows that did nothing useful: Draft → Reopen for Correction; Draft → Approved twice for the Sales Manager;
+  Draft → Confirm Cancellation (bypassing its own request step).
+
+Simplified:
+- Cancellation is one Sales Manager action, **Cancel Lead**, from any open state. The Request Cancellation /
+  Pending Cancellation / Confirm Cancellation / Keep Lead round trip is gone.
+- Returned for Correction → Approve (manager approving without the correction being resubmitted) removed.
+
+Applying it: **AlphaX CRM Settings → Health Check → "Lead approval workflow" → Fix** (System Manager). Leads waiting in
+Pending Cancellation move to Pending Approval with a timeline note, so the manager decides there. Users with Sales User
+but not CRM Initiator are listed (they used the old Sales User row to send Leads for approval). The definition is
+also shipped as `setup/data/Lead_Approval_CRM_simplified.json`. New sites get the simplified workflow.
+
+# 0.52.2 — Quotations only for approved Leads
+
+A quotation can no longer be made for a Lead that the **Lead Approval -CRM** workflow has not approved
+(Draft, Pending Approval, Returned for Correction, Pending Cancellation, Cancelled).
+
+- **Blocked on the server** (forms, list, imports by users, REST, the Lead's *Create → Quotation*): when the quotation
+  is **created**, when its **Lead is changed**, when it moves to an **approved quotation workflow state**, and when it is
+  **submitted**. Covers Quotation To = Lead and quotations made from an Opportunity of a Lead. Quotations to a
+  Customer are not affected.
+- **Told at once, in Arabic and English:** *Create → Quotation* on an unapproved Lead shows the message instead of
+  opening a quotation that cannot be saved; choosing such a Lead on a quotation shows it immediately and puts a red
+  note on the form.
+- **Settings → 4.6 → Quotation Needs an Approved Lead:** on/off (on by default), which Lead workflow states allow a
+  quotation (default `Approved`), and both messages (blank = built-in text; *Preview Messages* shows all three).
+- **Old Leads:** Leads created before the Lead workflow existed (blank state) are not blocked. A new Lead with a blank
+  state counts as Draft.
+- **Existing quotations made too early:** Health Check lists open quotations whose Lead is still not approved. They
+  stay as they are but cannot be approved or submitted until the Lead is approved. The 0.52.1 stage catch-up skips
+  these Leads (they move to "Quotation" once approved and the quotation is approved/submitted).
+
+# 0.52.1 — Lead Stage moves to "Quotation" when the quotation is approved
+
+**Problem:** the Lead stayed at "Qualified lead" after its quotation was approved. The quotation approval
+workflow's **Approved** state keeps the quotation as a draft (it can still be *Reopened for Correction*),
+so it is never *submitted* and the submit rule never ran.
+
+**Fixed:**
+- **Settings → 4.6 → Quotation Workflow States That Count** (default `Approved`): when a quotation reaches one of
+  these workflow states, the Lead moves to "Quotation" exactly as on submission (Lead Status follows, logged on
+  the timeline and in the stage log). Submitting still moves it as before. Leads already past Quotation
+  (Postponed, Contract Under Signing, Won, Lost…) are never pulled back.
+- **Manual "Quotation" pick** now also accepts a quotation approved through the workflow, so the pop-up no longer
+  blocks a Lead whose quotation is approved but not submitted. Default message text updated to "approved or submitted".
+- **Repair:** Leads already stuck (approved/submitted quotation but stage still earlier) are moved on
+  `bench migrate`, by an hourly catch-up job, and by **Health Check → "Leads at Quotation…" → Fix**.
+
 # 0.52.0 — Meeting record: real start / end, who joined, recordings, transcript; invitations on the timeline
 
 **Already captured before this release:** logged follow-ups and calls on the record's timeline, and the

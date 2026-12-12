@@ -35,6 +35,7 @@ def after_install():
     backfill_activity_owners()
     ensure_followup_hub()
     retire_replaced_notifications()
+    _reconcile_quotation_stages()
     setup_lead_approval_workflow()
     frappe.db.commit()
 
@@ -70,6 +71,7 @@ def after_migrate():
     backfill_activity_owners()
     ensure_followup_hub()
     retire_replaced_notifications()
+    _reconcile_quotation_stages()
     setup_lead_approval_workflow()
     frappe.db.commit()
 
@@ -363,6 +365,8 @@ def ensure_process_stage_defaults():
 
     stored = set(frappe.db.sql_list("select field from `tabSingles` where doctype=%s", settings_dt))
     values = {"process_stage_guard_enabled": 1, "process_stage_quotation_accepts": "Submitted quotation",
+              "process_stage_quotation_trigger_states": "Approved",
+              "quotation_requires_approved_lead": 1, "quotation_lead_approved_states": "Approved",
               "report_scope_status": 1, "report_scope_dates": 1,
               "schedule_default_platform": "Microsoft Teams", "schedule_default_duration": 30,
               "schedule_book_next_dates": 1,
@@ -1741,59 +1745,18 @@ def setup_lead_approval_workflow():
 
     name = LEAD_APPROVAL_WORKFLOW
     if frappe.db.exists("Workflow", name):
-        # Keep it active; nothing else to do.
+        # Keep it active; an admin's own changes are never overwritten here (Health Check offers the
+        # simplified version as a Fix).
         if not frappe.db.get_value("Workflow", name, "is_active"):
             frappe.db.set_value("Workflow", name, "is_active", 1)
         return
+    # New sites start with the simplified workflow (0.52.3): setup/lead_workflow.py
+    from alphax_crm.setup import lead_workflow
 
-    # (state, doc_status, allow_edit_role)
-    states = [
-        ("Draft", "0", CRM_INITIATOR_ROLE),
-        ("Pending Approval", "0", "Sales Manager"),
-        ("Returned for Correction", "0", CRM_INITIATOR_ROLE),
-        ("Approved", "0", CRM_INITIATOR_ROLE),
-    ]
-    # (from_state, action, to_state, allowed_role)
-    transitions = [
-        ("Draft", "Submit for Approval", "Pending Approval", CRM_INITIATOR_ROLE),
-        ("Pending Approval", "Approve", "Approved", "Sales Manager"),
-        ("Pending Approval", "Return for Correction", "Returned for Correction", "Sales Manager"),
-        ("Returned for Correction", "Resubmit for Approval", "Pending Approval", CRM_INITIATOR_ROLE),
-        ("Approved", "Reopen for Correction", "Returned for Correction", CRM_INITIATOR_ROLE),
-    ]
-
-    for state, _doc_status, _role in states:
-        if not frappe.db.exists("Workflow State", state):
-            frappe.get_doc({"doctype": "Workflow State", "workflow_state_name": state, "style": "Primary"}).insert(
-                ignore_permissions=True
-            )
-    for _from, action, _to, _role in transitions:
-        if not frappe.db.exists("Workflow Action Master", action):
-            frappe.get_doc(
-                {"doctype": "Workflow Action Master", "workflow_action_name": action}
-            ).insert(ignore_permissions=True)
-
-    wf = frappe.new_doc("Workflow")
-    wf.workflow_name = name
-    wf.document_type = "Lead"
-    wf.is_active = 1
-    # Deliberately Frappe's own default field name (not alphax_review_status,
-    # which belonged to the superseded "AlphaX Lead Review" workflow) — kept
-    # exactly as configured on the source site. Frappe creates this as a
-    # hidden custom Select field on Lead automatically if it doesn't exist.
-    wf.workflow_state_field = "workflow_state"
-    wf.override_status = 0
-    wf.send_email_alert = 0
-    for state, doc_status, role in states:
-        wf.append("states", {"state": state, "doc_status": doc_status, "allow_edit": role, "send_email": 1})
-    for frm, action, to, role in transitions:
-        wf.append(
-            "transitions",
-            {"state": frm, "action": action, "next_state": to, "allowed": role,
-             "allow_self_approval": 1, "send_email_to_creator": 0},
-        )
-    wf.flags.ignore_permissions = True
     try:
+        lead_workflow._ensure_masters()
+        wf = frappe.get_doc(lead_workflow.definition())
+        wf.flags.ignore_permissions = True
         wf.insert(ignore_permissions=True)
     except Exception:
         frappe.log_error(title="AlphaX CRM: lead approval workflow setup", message=frappe.get_traceback())
@@ -1812,3 +1775,13 @@ def _deactivate_review_workflow():
     superseded = "AlphaX Lead Review"
     if frappe.db.exists("Workflow", superseded) and frappe.db.get_value("Workflow", superseded, "is_active"):
         frappe.db.set_value("Workflow", superseded, "is_active", 0)
+
+
+def _reconcile_quotation_stages():
+    """0.52.1: Leads left before "Quotation" although their quotation is approved/submitted."""
+    try:
+        from alphax_crm.crm.workflow import reconcile_quotation_stages
+
+        reconcile_quotation_stages()
+    except Exception:
+        frappe.log_error(title="AlphaX CRM: reconcile quotation stages")

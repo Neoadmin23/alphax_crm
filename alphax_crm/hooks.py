@@ -110,7 +110,7 @@ doc_events = {
         "before_cancel": "alphax_crm.crm.workflow.quotation_before_cancel",
         "on_submit": ["alphax_crm.crm.workflow.quotation_on_submit", "alphax_crm.crm.quotation.guard_lead_stage"],
         "on_cancel": ["alphax_crm.crm.workflow.quotation_on_cancel", "alphax_crm.crm.quotation.guard_lead_stage"],
-        "on_update": "alphax_crm.crm.quotation.guard_lead_stage",
+        "on_update": ["alphax_crm.crm.quotation.guard_lead_stage", "alphax_crm.crm.workflow.quotation_on_update"],
         "on_update_after_submit": "alphax_crm.crm.quotation.guard_lead_stage",
     },
 }
@@ -200,3 +200,6 @@ override_doctype_dashboards["Lead"] = "alphax_crm.crm.followup_hub.lead_dashboar
 
 # 0.52: meeting capture -- real times, attendance, recordings and transcripts from Teams / Zoom / Meet / Webex
 scheduler_events["hourly"] = scheduler_events.get("hourly", []) + ["alphax_crm.crm.meeting_capture.capture_pending"]
+
+# 0.52.1: Lead Stage follows quotation approval workflows (draft "Approved") + hourly catch-up
+scheduler_events["hourly"] = scheduler_events.get("hourly", []) + ["alphax_crm.crm.workflow.reconcile_quotation_stages"]
