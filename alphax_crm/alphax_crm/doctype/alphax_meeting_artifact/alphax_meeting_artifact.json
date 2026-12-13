@@ -1,0 +1,79 @@
+{
+ "actions": [],
+ "creation": "2026-11-29 11:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "istable": 1,
+ "field_order": [
+  "artifact_type",
+  "title",
+  "url",
+  "file",
+  "size_mb",
+  "captured_on",
+  "external_id"
+ ],
+ "fields": [
+  {
+   "fieldname": "artifact_type",
+   "fieldtype": "Select",
+   "label": "Type",
+   "options": "Recording\nAudio\nTranscript\nChat\nAttendance Report\nOther",
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Title",
+   "in_list_view": 1,
+   "columns": 3
+  },
+  {
+   "fieldname": "url",
+   "fieldtype": "Small Text",
+   "label": "Link",
+   "in_list_view": 1,
+   "columns": 3,
+   "description": "Opens the item on the platform (the viewer needs access there)."
+  },
+  {
+   "fieldname": "file",
+   "fieldtype": "Attach",
+   "label": "Copy in the ERP",
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "size_mb",
+   "fieldtype": "Float",
+   "label": "Size (MB)",
+   "precision": "1"
+  },
+  {
+   "fieldname": "captured_on",
+   "fieldtype": "Datetime",
+   "label": "Captured On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "external_id",
+   "fieldtype": "Data",
+   "label": "Platform ID",
+   "hidden": 1,
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-11-29 11:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "AlphaX CRM",
+ "name": "AlphaX Meeting Artifact",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

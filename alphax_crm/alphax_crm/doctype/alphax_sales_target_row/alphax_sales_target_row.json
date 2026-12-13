@@ -1,0 +1,68 @@
+{
+ "actions": [],
+ "creation": "2026-12-13 08:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "salesperson",
+  "period",
+  "target_value",
+  "target_won_count",
+  "target_new_leads"
+ ],
+ "fields": [
+  {
+   "fieldname": "salesperson",
+   "fieldtype": "Link",
+   "label": "Salesperson",
+   "options": "User",
+   "in_list_view": 1,
+   "columns": 3,
+   "description": "Blank = the whole team's target"
+  },
+  {
+   "fieldname": "period",
+   "fieldtype": "Select",
+   "label": "Period",
+   "options": "Year\nQ1\nQ2\nQ3\nQ4\nJan\nFeb\nMar\nApr\nMay\nJun\nJul\nAug\nSep\nOct\nNov\nDec",
+   "default": "Year",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "target_value",
+   "fieldtype": "Currency",
+   "label": "Won Value Target",
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "target_won_count",
+   "fieldtype": "Int",
+   "label": "Deals Won Target",
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "target_new_leads",
+   "fieldtype": "Int",
+   "label": "New Leads Target",
+   "in_list_view": 1,
+   "columns": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-13 08:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "AlphaX CRM",
+ "name": "AlphaX Sales Target Row",
+ "owner": "Administrator",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1,
+ "editable_grid": 1,
+ "permissions": []
+}

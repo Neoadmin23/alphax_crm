@@ -1,0 +1,202 @@
+{% extends "templates/web.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block page_content %}
+<style>
+  .axb{max-width:880px;margin:24px auto 48px;font-size:15px;color:#1f2937}
+  .axb h1{font-size:24px;margin:0 0 4px}
+  .axb .muted{color:#6b7280}
+  .axb .card{border:1px solid #e5e7eb;border-radius:12px;padding:20px;margin-top:16px;background:#fff}
+  .axb .row2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .axb .chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+  .axb .chip{border:1px solid #d1d5db;border-radius:999px;padding:6px 14px;cursor:pointer;background:#fff}
+  .axb .chip.on{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
+  .axb .days{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px}
+  .axb .day{min-width:74px;text-align:center;border:1px solid #e5e7eb;border-radius:10px;padding:8px 4px;cursor:pointer}
+  .axb .day.on{border-color:#1d4ed8;background:#eff6ff}
+  .axb .day.off{opacity:.35;cursor:default}
+  .axb .times{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-top:12px}
+  .axb .time{border:1px solid #1d4ed8;color:#1d4ed8;border-radius:8px;padding:8px;text-align:center;cursor:pointer}
+  .axb .time.on{background:#1d4ed8;color:#fff}
+  .axb label{display:block;margin:10px 0 4px;font-weight:600}
+  .axb input,.axb textarea{width:100%;border:1px solid #d1d5db;border-radius:8px;padding:9px}
+  .axb button.primary{background:#1d4ed8;color:#fff;border:0;border-radius:8px;padding:10px 18px;margin-top:14px;cursor:pointer}
+  .axb button.ghost{background:#fff;border:1px solid #d1d5db;border-radius:8px;padding:10px 18px;margin-top:14px;cursor:pointer}
+  .axb .err{color:#b91c1c;margin-top:10px}
+  .axb .ok{color:#047857}
+  .axb .hp{position:absolute;left:-5000px}
+  .axb .lang{float:right;cursor:pointer;color:#1d4ed8}
+  @media(max-width:700px){.axb .row2{grid-template-columns:1fr}}
+</style>
+<div class="axb" id="axb"><p class="muted">…</p></div>
+<script>
+(function () {
+  const T = {
+    en: {loading:"Loading…", type:"Meeting type", pick:"Pick a day and time", times:"Times are shown in your time zone", none:"No free times on this day.",
+      later:"Next days", earlier:"Previous days", you:"Your details", name:"Full name", email:"Email", phone:"Mobile", company:"Company",
+      note:"Anything we should prepare?", confirm:"Confirm booking", booked:"You're booked", invite:"An invitation is on its way to your email.",
+      join:"Join link", manage:"Need to change it? Use this private link:", resched:"Reschedule", cancel:"Cancel meeting",
+      cancelled:"This meeting is cancelled.", reason:"Reason (optional)", back:"Back", fixed:"This meeting can no longer be changed online.",
+      notfound:"This link is not valid.", minutes:"min", lang:"العربية", newtime:"Choose a new time", saved:"Updated. A new invitation is on its way."},
+    ar: {loading:"جارٍ التحميل…", type:"نوع الاجتماع", pick:"اختر اليوم والوقت", times:"الأوقات معروضة بتوقيتك المحلي", none:"لا توجد أوقات متاحة في هذا اليوم.",
+      later:"الأيام التالية", earlier:"الأيام السابقة", you:"بياناتك", name:"الاسم الكامل", email:"البريد الإلكتروني", phone:"رقم الجوال", company:"الشركة",
+      note:"هل هناك ما ينبغي أن نجهزه؟", confirm:"تأكيد الحجز", booked:"تم الحجز", invite:"ستصلك دعوة الاجتماع على بريدك الإلكتروني.",
+      join:"رابط الانضمام", manage:"لتغيير الموعد استخدم هذا الرابط الخاص:", resched:"تغيير الموعد", cancel:"إلغاء الاجتماع",
+      cancelled:"تم إلغاء هذا الاجتماع.", reason:"السبب (اختياري)", back:"رجوع", fixed:"لم يعد بالإمكان تغيير هذا الاجتماع عبر الرابط.",
+      notfound:"هذا الرابط غير صالح.", minutes:"دقيقة", lang:"English", newtime:"اختر موعداً جديداً", saved:"تم التحديث. ستصلك دعوة جديدة."}
+  };
+  const q = new URLSearchParams(location.search);
+  let lang = (localStorage.getItem("axb_lang") || (navigator.language || "en")).slice(0, 2) === "ar" ? "ar" : "en";
+  const el = document.getElementById("axb");
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const S = {info: null, minutes: null, start: new Date(), slots: {}, day: null, time: null, manage: null, mode: q.get("m") ? "manage" : "book"};
+  const t = (k) => T[lang][k] || k;
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const loc = () => (lang === "ar" ? "ar-SA-u-nu-latn" : "en-GB");
+  const fmtDay = (d) => new Date(d + "T12:00:00").toLocaleDateString(loc(), {weekday: "short", day: "numeric", month: "short"});
+  const fmtTime = (iso) => new Date(iso).toLocaleTimeString(loc(), {hour: "2-digit", minute: "2-digit"});
+  const fmtFull = (iso) => new Date(iso).toLocaleString(loc(), {weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit"});
+  const localDate = (iso) => { const d = new Date(iso); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+  const ymd = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+
+  async function api(method, args, post) {
+    const url = "/api/method/alphax_crm.crm.booking." + method;
+    const opt = post ? {method: "POST", headers: {"Content-Type": "application/json", "X-Frappe-CSRF-Token": "{{ csrf_token }}", "Accept": "application/json"}, body: JSON.stringify(args)}
+      : {headers: {"Accept": "application/json"}};
+    const r = await fetch(post ? url : url + "?" + new URLSearchParams(args), opt);
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      let m = t("notfound");
+      try { m = JSON.parse(JSON.parse(j._server_messages)[0]).message || m; } catch (e) { if (j.exception) m = String(j.exception).split(":").slice(1).join(":") || m; }
+      throw new Error(m);
+    }
+    return j.message;
+  }
+
+  function shell(body) {
+    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+    el.innerHTML = `<span class="lang" id="axb-lang">${t("lang")}</span>` + body;
+    document.getElementById("axb-lang").onclick = () => { lang = lang === "ar" ? "en" : "ar"; localStorage.setItem("axb_lang", lang); render(); };
+  }
+
+  async function loadSlots() {
+    // slots come back keyed by the HOST's day; regroup by the visitor's local day
+    const r = await api("slots", {slug: S.info.slug, start_date: ymd(S.start), days: 7, minutes: S.minutes, token: S.mode === "manage" ? (q.get("m") || "") : ""});
+    const by = {};
+    Object.values(r.slots || {}).flat().forEach((iso) => { (by[localDate(iso)] = by[localDate(iso)] || []).push(iso); });
+    S.slots = by;
+    const days = Object.keys(by).sort();
+    if (!S.day || !by[S.day]) S.day = days[0] || null;
+    S.time = null;
+  }
+
+  function pickerHtml() {
+    const days = [];
+    for (let i = 0; i < 7; i++) { const d = new Date(S.start); d.setDate(d.getDate() + i); days.push(ymd(d)); }
+    const dayHtml = days.map((d) => `<div class="day ${S.slots[d] ? "" : "off"} ${S.day === d ? "on" : ""}" data-d="${d}">${esc(fmtDay(d))}</div>`).join("");
+    const times = (S.slots[S.day] || []).map((iso) => `<div class="time ${S.time === iso ? "on" : ""}" data-t="${iso}">${esc(fmtTime(iso))}</div>`).join("");
+    return `<div class="days">${dayHtml}</div>
+      <div style="display:flex;justify-content:space-between;margin-top:6px"><a href="#" id="axb-prev">‹ ${t("earlier")}</a><a href="#" id="axb-next">${t("later")} ›</a></div>
+      <div class="times">${times || `<p class="muted">${t("none")}</p>`}</div>
+      <p class="muted" style="margin-top:8px">${t("times")} (${esc(tz)})</p>`;
+  }
+
+  function bindPicker(after) {
+    el.querySelectorAll(".day:not(.off)").forEach((n) => n.onclick = () => { S.day = n.dataset.d; S.time = null; after(); });
+    el.querySelectorAll(".time").forEach((n) => n.onclick = () => { S.time = n.dataset.t; after(); });
+    const move = async (days) => { const d = new Date(S.start); d.setDate(d.getDate() + days); if (d < new Date(new Date().toDateString())) return;
+      S.start = d; S.day = null; await loadSlots(); after(); };
+    document.getElementById("axb-prev").onclick = (e) => { e.preventDefault(); move(-7); };
+    document.getElementById("axb-next").onclick = (e) => { e.preventDefault(); move(7); };
+  }
+
+  function bookView() {
+    const i = S.info, p = i.prefill || {};
+    const chips = i.durations.map((d) => `<span class="chip ${S.minutes === d.minutes ? "on" : ""}" data-m="${d.minutes}">${esc(d.label)} · ${d.minutes} ${t("minutes")}</span>`).join("");
+    shell(`<h1>${esc(i.title)}</h1><p class="muted">${esc(i.intro)}</p>
+      <div class="card"><b>${t("type")}</b><div class="chips">${chips}</div></div>
+      <div class="row2">
+        <div class="card"><b>${t("pick")}</b>${pickerHtml()}</div>
+        <div class="card"><b>${t("you")}</b>
+          <label>${t("name")}</label><input id="f-name" value="${esc(p.name)}">
+          <label>${t("email")}</label><input id="f-email" type="email" value="${esc(p.email)}">
+          ${i.ask_phone ? `<label>${t("phone")}</label><input id="f-phone" value="${esc(p.phone)}">` : ""}
+          ${i.ask_company ? `<label>${t("company")}</label><input id="f-company" value="${esc(p.company)}">` : ""}
+          <label>${t("note")}</label><textarea id="f-note" rows="3"></textarea>
+          <input class="hp" id="f-website" tabindex="-1" autocomplete="off">
+          <button class="primary" id="axb-go" ${S.time ? "" : "disabled"}>${t("confirm")}${S.time ? " · " + esc(fmtFull(S.time)) : ""}</button>
+          <div class="err" id="axb-err"></div></div></div>`);
+    el.querySelectorAll(".chip").forEach((n) => n.onclick = async () => { S.minutes = +n.dataset.m; await loadSlots(); bookView(); });
+    const keep = () => { const v = {}; ["name","email","phone","company","note"].forEach((k) => { const f = document.getElementById("f-" + k); if (f) v[k] = f.value; });
+      bookView(); Object.entries(v).forEach(([k, val]) => { const f = document.getElementById("f-" + k); if (f) f.value = val; }); };
+    bindPicker(keep);
+    document.getElementById("axb-go").onclick = async () => {
+      const v = (k) => (document.getElementById("f-" + k) || {}).value || "";
+      try {
+        document.getElementById("axb-go").disabled = true;
+        const r = await api("book", {slug: i.slug, start: S.time, minutes: S.minutes, name: v("name"), email: v("email"), phone: v("phone"),
+          company: v("company"), note: v("note"), ref: q.get("r") || "", website: v("website")}, true);
+        doneView(r, t("booked"));
+      } catch (e) { document.getElementById("axb-err").textContent = e.message; document.getElementById("axb-go").disabled = false; await loadSlots(); }
+    };
+  }
+
+  function doneView(r, heading) {
+    if (!r || !r.start) { shell(`<div class="card ok"><h1>${t("booked")}</h1></div>`); return; }
+    shell(`<div class="card"><h1 class="${r.status === "Cancelled" ? "" : "ok"}">${esc(r.status === "Cancelled" ? t("cancelled") : heading)}</h1>
+      <p><b>${esc(r.title)}</b><br>${esc(fmtFull(r.start))} – ${esc(fmtTime(r.end))} (${esc(tz)})<br>${esc(r.host)}</p>
+      ${r.status !== "Cancelled" ? `<p class="muted">${t("invite")}</p>` : ""}
+      ${r.meeting_link && r.status !== "Cancelled" ? `<p>${t("join")}: <a href="${esc(r.meeting_link)}" target="_blank" rel="noopener">${esc(r.meeting_link)}</a></p>` : ""}
+      ${r.manage_url && r.status !== "Cancelled" ? `<p class="muted">${t("manage")}<br><a href="${esc(r.manage_url)}">${esc(r.manage_url)}</a></p>` : ""}</div>`);
+  }
+
+  async function manageView() {
+    const m = S.manage;
+    if (m.status === "Cancelled" || !m.can_change) {
+      doneView(m, t("booked"));
+      if (!m.can_change && m.status !== "Cancelled") el.insertAdjacentHTML("beforeend", `<p class="muted">${t("fixed")}</p>`);
+      return;
+    }
+    doneView(m, t("booked"));
+    el.insertAdjacentHTML("beforeend", `<button class="primary" id="axb-rs">${t("resched")}</button> <button class="ghost" id="axb-cx">${t("cancel")}</button><div class="err" id="axb-err"></div>`);
+    document.getElementById("axb-cx").onclick = async () => {
+      const reason = prompt(t("reason")) || "";
+      try { S.manage = await api("cancel", {token: q.get("m"), reason}, true); manageView(); }
+      catch (e) { document.getElementById("axb-err").textContent = e.message; }
+    };
+    document.getElementById("axb-rs").onclick = async () => { S.info = {slug: m.slug}; S.minutes = m.minutes; await loadSlots(); reschedView(); };
+  }
+
+  function reschedView() {
+    shell(`<div class="card"><b>${t("newtime")}</b>${pickerHtml()}
+      <button class="primary" id="axb-go" ${S.time ? "" : "disabled"}>${t("confirm")}${S.time ? " · " + esc(fmtFull(S.time)) : ""}</button>
+      <button class="ghost" id="axb-back">${t("back")}</button><div class="err" id="axb-err"></div></div>`);
+    bindPicker(reschedView);
+    document.getElementById("axb-back").onclick = () => manageView();
+    document.getElementById("axb-go").onclick = async () => {
+      try { S.manage = await api("reschedule", {token: q.get("m"), start: S.time}, true); doneView(S.manage, t("saved")); }
+      catch (e) { document.getElementById("axb-err").textContent = e.message; }
+    };
+  }
+
+  async function render() {
+    try {
+      if (S.mode === "manage") {
+        if (!S.manage) S.manage = await api("manage_info", {token: q.get("m")});
+        return manageView();
+      }
+      if (!S.info) {
+        S.info = await api("page_info", {slug: q.get("p") || "", ref: q.get("r") || ""});
+        S.info.slug = q.get("p");
+        if (!S.info.accepting) return shell(`<div class="card"><p>${esc(S.info.message)}</p></div>`);
+        S.minutes = S.info.durations[0].minutes;
+        await loadSlots();
+      }
+      if (!S.info.accepting) return shell(`<div class="card"><p>${esc(S.info.message)}</p></div>`);
+      bookView();
+    } catch (e) { shell(`<div class="card"><p>${esc(e.message || t("notfound"))}</p></div>`); }
+  }
+  shell(`<p class="muted">${t("loading")}</p>`);
+  render();
+})();
+</script>
+{% endblock %}
