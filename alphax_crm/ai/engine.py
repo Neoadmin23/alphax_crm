@@ -97,7 +97,7 @@ def language_instruction(language: str | None) -> str:
 # ----------------------------------------------------------------------------- public API
 def complete(system: str, user: str, *, feature: str = "adhoc", reference=None, want_json=False,
 		schema: dict | None = None, model: str | None = None, max_tokens: int | None = None,
-		timeout: int | None = None, temperature: float | None = None) -> str:
+		timeout: int | None = None, temperature: float | None = None, images: list | None = None) -> str:
 	"""Call the configured model and return its text answer (governed + logged)."""
 	settings = get_settings()
 	log = _new_log(settings, feature, reference, model)
@@ -110,8 +110,10 @@ def complete(system: str, user: str, *, feature: str = "adhoc", reference=None, 
 			user, masks = pure.mask_pii(user, masks)
 		if cint(settings.get("ai_log_excerpts")):
 			log["request_excerpt"] = pure.truncate(f"[system]\n{system}\n\n[user]\n{user}", 4000)
+		if images and not model:
+			model = settings.get("ai_vision_model") or None  # 0.54: a vision model for photos, when set
 		text, usage = _dispatch(settings, system, user, want_json or bool(schema), schema, model,
-			max_tokens, timeout, temperature)
+			max_tokens, timeout, temperature, images=images)
 		text = pure.strip_thinking(text)
 		if masks:
 			text = pure.unmask(text, masks)
@@ -179,8 +181,9 @@ def _check_governance(settings, feature=None, model=None):
 
 
 # ----------------------------------------------------------------------------- providers
-def _dispatch(settings, system, user, want_json, schema, model, max_tokens, timeout, temperature):
+def _dispatch(settings, system, user, want_json, schema, model, max_tokens, timeout, temperature, images=None):
 	messages = [m for m in ({"role": "system", "content": system}, {"role": "user", "content": user}) if m["content"]]
+	images = [i for i in (images or []) if i]
 	model = model or settings.ai_model or "llama3.1"
 	max_tokens = cint(max_tokens) or cint(settings.get("ai_max_output_tokens")) or 1500
 	temperature = 0.2 if temperature is None else temperature
@@ -189,6 +192,9 @@ def _dispatch(settings, system, user, want_json, schema, model, max_tokens, time
 	url = chat_url(settings)
 
 	if provider(settings) == "OpenAI Compatible":
+		if images:  # 0.54: photos (e.g. business cards) as data URLs
+			messages[-1] = {"role": "user", "content": [{"type": "text", "text": user}] + [
+				{"type": "image_url", "image_url": {"url": f"data:{_mime(i)};base64,{i}"}} for i in images]}
 		payload = {"model": model, "messages": messages, "temperature": temperature, "max_tokens": max_tokens}
 		if cint(settings.get("ai_disable_thinking")):
 			payload["reasoning_effort"] = "none"
@@ -205,6 +211,8 @@ def _dispatch(settings, system, user, want_json, schema, model, max_tokens, time
 		usage = data.get("usage") or {}
 		return text, (cint(usage.get("prompt_tokens")), cint(usage.get("completion_tokens")))
 
+	if images:
+		messages[-1] = dict(messages[-1], images=images)  # Ollama: base64 images on the user message
 	payload = {"model": model, "messages": messages, "stream": False,
 		"options": {"temperature": temperature, "num_predict": max_tokens}}
 	if schema:
@@ -219,6 +227,15 @@ def _dispatch(settings, system, user, want_json, schema, model, max_tokens, time
 	else:
 		raise AIError(_("Unexpected answer from the AI server."))
 	return text, (cint(data.get("prompt_eval_count")), cint(data.get("eval_count")))
+
+
+def _mime(b64: str) -> str:
+	head = (b64 or "")[:12]
+	if head.startswith("iVBOR"):
+		return "image/png"
+	if head.startswith("UklGR"):
+		return "image/webp"
+	return "image/jpeg"
 
 
 def _post(url, payload, headers, timeout, retry_without=None, retry_value=None):

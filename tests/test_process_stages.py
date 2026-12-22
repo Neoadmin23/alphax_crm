@@ -132,3 +132,87 @@ class ProcessStagesTest(unittest.TestCase):
 
 if __name__ == "__main__":
 	unittest.main()
+
+
+class QuotationGateTest(unittest.TestCase):
+	"""0.52.2: a quotation only for an approved Lead."""
+
+	@classmethod
+	def setUpClass(cls):
+		sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+		cls.frappe = MagicMock()
+		cls.frappe.whitelist.side_effect = lambda **kw: (lambda fn: fn)
+		cls.frappe._ = lambda m: m
+		cls.frappe.utils.cint.side_effect = lambda n: int(n or 0)
+		cls.frappe.utils.escape_html.side_effect = lambda s: s
+		cls.frappe.render_template.side_effect = lambda t, c: t.replace("{{ lead }}", c["lead"]).replace("{{ state }}", c["state"])
+		cls.mods = patch.dict(sys.modules, {
+			"frappe": cls.frappe, "frappe.utils": cls.frappe.utils,
+			"alphax_crm.crm.automation": MagicMock(), "alphax_crm.crm.utils": MagicMock(),
+		})
+		cls.mods.start()
+		sys.modules.pop("alphax_crm.crm.process_stages", None)
+		cls.ps = importlib.import_module("alphax_crm.crm.process_stages")
+
+	@classmethod
+	def tearDownClass(cls):
+		cls.mods.stop()
+		sys.modules.pop("alphax_crm.crm.process_stages", None)
+
+	def setUp(self):
+		f = self.frappe
+		f.flags.in_import = f.flags.in_patch = f.flags.in_migrate = False
+		f.local.lang = "en"
+		f.throw.reset_mock()
+		f.throw.side_effect = Blocked
+		f.get_meta.return_value.has_field.return_value = True
+		self.lead = {"workflow_state": "Pending Approval", "creation": "2026-12-01 10:00:00"}
+
+		def get_value(dt, name, fields=None, as_dict=False):
+			if dt == "Workflow":
+				return type("R", (), {"workflow_state_field": "workflow_state", "creation": "2026-07-29 11:48:45"})()
+			if dt == "Lead":
+				return type("R", (dict,), {"creation": property(lambda s: s["creation"])})(self.lead)
+			return None
+		f.db.get_value.side_effect = get_value
+		self.s = Settings(quotation_requires_approved_lead=1)
+
+	def tearDown(self):
+		self.frappe.db.get_value.side_effect = None
+
+	def q(self, **kw):
+		d = Doc("Q1", None, new=True, quotation_to="Lead", party_name="CRM-LEAD-1", docstatus=0, **kw)
+		return d
+
+	def test_unapproved_lead_blocks_new_quotation(self):
+		with self.assertRaises(Blocked):
+			self.ps.check_quotation(self.q(), self.s)
+		msg = self.frappe.throw.call_args[0][0]
+		self.assertIn("Pending Approval", msg)
+		self.assertIn('dir="rtl"', msg)
+		self.assertIn("not approved", self.frappe.throw.call_args[1]["title"])
+
+	def test_approved_lead_allows(self):
+		self.lead["workflow_state"] = "Approved"
+		self.ps.check_quotation(self.q(), self.s)
+		self.frappe.throw.assert_not_called()
+
+	def test_blank_state_new_lead_blocked_but_legacy_allowed(self):
+		self.lead["workflow_state"] = None
+		self.assertEqual(self.ps.lead_approval("CRM-LEAD-1", self.s), (False, "Draft"))
+		self.lead["creation"] = "2026-05-01 09:00:00"
+		self.assertEqual(self.ps.lead_approval("CRM-LEAD-1", self.s)[0], True)
+
+	def test_switch_off_and_custom_states(self):
+		self.assertTrue(self.ps.lead_approval("CRM-LEAD-1", Settings(quotation_requires_approved_lead=0))[0])
+		self.assertTrue(self.ps.lead_approval("CRM-LEAD-1", Settings(quotation_lead_approved_states="Approved\nPending Approval"))[0])
+
+	def test_customer_quotation_not_gated(self):
+		self.ps.check_quotation(Doc("Q2", None, new=True, quotation_to="Customer", party_name="C1", docstatus=0), self.s)
+		self.frappe.throw.assert_not_called()
+
+	def test_submit_forced(self):
+		d = self.q()
+		d._new = False
+		with self.assertRaises(Blocked):
+			self.ps.check_quotation(d, self.s, force=True)

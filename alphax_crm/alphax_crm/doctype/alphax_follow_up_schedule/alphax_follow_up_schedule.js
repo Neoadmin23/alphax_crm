@@ -12,6 +12,10 @@ frappe.ui.form.on("AlphaX Follow-up Schedule", {
                 { doctype: frm.doc.reference_doctype, name: frm.doc.reference_name }, frm.doc.name, frm.doc.platform,
                 frm.doc.subject, () => frm.reload_doc()));
         }
+        if (window.alphax_meeting_minutes) {
+            frm.add_custom_button(__("Minutes & Action Items"), () => window.alphax_meeting_minutes(frm.doc.name, () => frm.reload_doc()));
+            frm.add_custom_button(__("Briefing"), () => window.alphax_meeting_brief(frm.doc.name));
+        }
         if (frm.doc.lead) frm.add_custom_button(__("Open Lead"), () => frappe.set_route("Form", "Lead", frm.doc.lead));
         if (frm.doc.reference_doctype !== "Lead") {
             frm.add_custom_button(__("Open {0}", [__(frm.doc.reference_doctype)]), () =>

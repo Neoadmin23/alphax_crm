@@ -22,6 +22,15 @@ frappe.ui.form.on("AlphaX CRM Settings", {
             frm.set_value("ai_chat_path", "/api/chat");
         }
     },
+    open_targets_btn() {
+        frappe.set_route("List", "AlphaX Sales Target");
+    },
+    open_playbooks_btn() {
+        frappe.set_route("List", "AlphaX Stage Playbook");
+    },
+    intake_sources_btn() {
+        frappe.set_route("List", "AlphaX Intake Source");
+    },
     schedule_meeting_connections() {
         frappe.set_route("List", "AlphaX Meeting Connection");
     },
@@ -30,7 +39,7 @@ frappe.ui.form.on("AlphaX CRM Settings", {
             const m = r.message || {};
             frappe.msgprint({
                 title: __("Preview: process-controlled stages"),
-                message: ["quotation", "lost_quotation"].filter((k) => m[k]).map((k) =>
+                message: ["quotation", "lost_quotation", "lead_not_approved"].filter((k) => m[k]).map((k) =>
                     `<h5>${frappe.utils.escape_html(m[k].title)}</h5>${m[k].message}`).join('<hr style="margin:14px 0">'),
                 wide: true,
             });
@@ -40,7 +49,8 @@ frappe.ui.form.on("AlphaX CRM Settings", {
     refresh(frm) {
         frm.set_query("report", "monitor_fields", () => ({ filters: { module: "AlphaX CRM" } }));
         ["process_stage_msg_quotation_en", "process_stage_msg_quotation_ar",
-         "process_stage_msg_lost_quotation_en", "process_stage_msg_lost_quotation_ar"].forEach((f) => {
+         "process_stage_msg_lost_quotation_en", "process_stage_msg_lost_quotation_ar",
+         "quotation_lead_msg_en", "quotation_lead_msg_ar"].forEach((f) => {
             const field = frm.get_field(f);
             if (!field || !field.$input) return;
             field.$input.attr("placeholder", __("Blank = built-in message"));
