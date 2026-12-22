@@ -1,0 +1,196 @@
+{
+ "actions": [],
+ "creation": "2026-12-13 08:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "source_name",
+  "enabled",
+  "channel",
+  "column_break_head",
+  "create_as",
+  "lead_source",
+  "campaign",
+  "assign_section",
+  "assign_to",
+  "default_owner",
+  "column_break_assign",
+  "notify_owner",
+  "last_assigned",
+  "received_count",
+  "security_section",
+  "endpoint",
+  "api_key",
+  "column_break_sec",
+  "require_signature",
+  "secret",
+  "help_section",
+  "payload_help"
+ ],
+ "fields": [
+  {
+   "fieldname": "source_name",
+   "fieldtype": "Data",
+   "label": "Source Name",
+   "reqd": 1,
+   "unique": 1,
+   "description": "e.g. Website form, Instagram ads, Expo card scanner"
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled",
+   "default": "1",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "channel",
+   "fieldtype": "Select",
+   "label": "Channel",
+   "options": "Website\nMeta Ads\nGoogle Ads\nWhatsApp\nAPI\nCard Scanner\nBooking Page\nOther",
+   "default": "Website",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_break_head",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "create_as",
+   "fieldtype": "Select",
+   "label": "Create As",
+   "options": "AlphaX PreLead\nLead",
+   "default": "AlphaX PreLead",
+   "description": "PreLead: reviewed before it becomes a Lead (recommended for ads and forms). Lead: straight into the Lead list (Draft in the approval workflow)."
+  },
+  {
+   "fieldname": "lead_source",
+   "fieldtype": "Data",
+   "label": "Lead Source",
+   "description": "Filled into Source when such a source exists (e.g. Instagram)."
+  },
+  {
+   "fieldname": "campaign",
+   "fieldtype": "Data",
+   "label": "Campaign"
+  },
+  {
+   "fieldname": "assign_section",
+   "fieldtype": "Section Break",
+   "label": "Who Gets the Leads"
+  },
+  {
+   "fieldname": "assign_to",
+   "fieldtype": "Small Text",
+   "label": "Assign To (round robin)",
+   "description": "One user per line; new leads rotate between them. Returning contacts stay with their current owner."
+  },
+  {
+   "fieldname": "default_owner",
+   "fieldtype": "Link",
+   "label": "Otherwise Assign To",
+   "options": "User"
+  },
+  {
+   "fieldname": "column_break_assign",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "notify_owner",
+   "fieldtype": "Check",
+   "label": "Notify the Owner",
+   "default": "1"
+  },
+  {
+   "fieldname": "last_assigned",
+   "fieldtype": "Int",
+   "label": "Last Assigned",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "received_count",
+   "fieldtype": "Int",
+   "label": "Received",
+   "read_only": 1,
+   "no_copy": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "security_section",
+   "fieldtype": "Section Break",
+   "label": "Connection"
+  },
+  {
+   "fieldname": "endpoint",
+   "fieldtype": "Data",
+   "label": "Endpoint (POST JSON)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "api_key",
+   "fieldtype": "Data",
+   "label": "API Key (header X-AlphaX-Key)",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "column_break_sec",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "require_signature",
+   "fieldtype": "Check",
+   "label": "Require Signature",
+   "description": "Header X-AlphaX-Signature = hex HMAC-SHA256 of the raw request body with the secret."
+  },
+  {
+   "fieldname": "secret",
+   "fieldtype": "Password",
+   "label": "Signing Secret",
+   "depends_on": "require_signature"
+  },
+  {
+   "fieldname": "help_section",
+   "fieldtype": "Section Break",
+   "label": "Payload",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "payload_help",
+   "fieldtype": "HTML",
+   "label": "Payload Help",
+   "options": "<pre style='white-space:pre-wrap'>{\n  \"request_id\": \"form-123\",          // retries with the same id create nothing new\n  \"full_name\": \"Fahad Al-Otaibi\",      // or first_name + last_name\n  \"company\": \"Al Madina Trading\",\n  \"job_title\": \"Owner\",\n  \"email\": \"fahad@example.com\",          // or emails: [..]\n  \"mobile\": \"0551234567\",               // any format; or phones: [..]\n  \"website\": \"example.com\",\n  \"city\": \"Riyadh\",\n  \"notes\": \"Needs accounting outsourcing\",\n  \"consent\": true,\n  \"attachments\": [{\"filename\": \"card-front.jpg\", \"content_base64\": \"...\"}]\n}</pre><p>Answer: {\"ok\": true, \"status\": \"Success | Updated | Duplicate\", \"doctype\": \"AlphaX PreLead\", \"name\": \"...\"}. Refused requests answer 422 with the reason.</p>"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-13 08:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "AlphaX CRM",
+ "name": "AlphaX Intake Source",
+ "owner": "Administrator",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "role": "Sales Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  }
+ ],
+ "autoname": "field:source_name",
+ "naming_rule": "By fieldname"
+}

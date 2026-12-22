@@ -35,6 +35,7 @@ app_include_js = [
     _asset("js/alphax_report_scope.js"),
     _asset("js/alphax_reminders.js"),
     _asset("js/alphax_followup_hub.js"),
+    _asset("js/alphax_agent.js"),
 ]
 
 # AI writing-tools config (spell check / translate) sent to the desk once per session
@@ -110,7 +111,7 @@ doc_events = {
         "before_cancel": "alphax_crm.crm.workflow.quotation_before_cancel",
         "on_submit": ["alphax_crm.crm.workflow.quotation_on_submit", "alphax_crm.crm.quotation.guard_lead_stage"],
         "on_cancel": ["alphax_crm.crm.workflow.quotation_on_cancel", "alphax_crm.crm.quotation.guard_lead_stage"],
-        "on_update": "alphax_crm.crm.quotation.guard_lead_stage",
+        "on_update": ["alphax_crm.crm.quotation.guard_lead_stage", "alphax_crm.crm.workflow.quotation_on_update"],
         "on_update_after_submit": "alphax_crm.crm.quotation.guard_lead_stage",
     },
 }
@@ -200,3 +201,33 @@ override_doctype_dashboards["Lead"] = "alphax_crm.crm.followup_hub.lead_dashboar
 
 # 0.52: meeting capture -- real times, attendance, recordings and transcripts from Teams / Zoom / Meet / Webex
 scheduler_events["hourly"] = scheduler_events.get("hourly", []) + ["alphax_crm.crm.meeting_capture.capture_pending"]
+
+# 0.52.1: Lead Stage follows quotation approval workflows (draft "Approved") + hourly catch-up
+scheduler_events["hourly"] = scheduler_events.get("hourly", []) + ["alphax_crm.crm.workflow.reconcile_quotation_stages"]
+
+# 0.53: booking pages, meeting minutes & action items, lead intake engine, My Day
+doc_events.setdefault("ToDo", {})
+_todo = doc_events["ToDo"].get("on_update", [])
+doc_events["ToDo"]["on_update"] = ([_todo] if isinstance(_todo, str) else list(_todo)) + ["alphax_crm.crm.minutes.todo_changed"]
+scheduler_events["cron"].setdefault("*/5 * * * *", []).append("alphax_crm.crm.my_day.send_briefs")
+scheduler_events["cron"]["30 7 * * *"] = ["alphax_crm.crm.my_day.send_morning_digest"]
+scheduler_events["daily_long"] += ["alphax_crm.crm.minutes.remind_client_commitments", "alphax_crm.crm.intake.purge_logs"]
+
+# 0.54: stage playbooks, reply watch, deal risk, Team / Management cockpits
+def _add_event(doctype, event, method):
+    events = doc_events.setdefault(doctype, {})
+    current = events.get(event, [])
+    current = [current] if isinstance(current, str) else list(current)
+    if method not in current:
+        current.append(method)
+    events[event] = current
+
+
+_add_event("Lead", "validate", "alphax_crm.crm.playbook.validate_lead")
+_add_event("Lead", "on_update", "alphax_crm.crm.playbook.on_lead_update")
+_add_event("Communication", "after_insert", "alphax_crm.crm.reply_watch.on_communication")
+_add_event("AlphaX Follow-up", "after_insert", "alphax_crm.crm.reply_watch.on_followup")
+scheduler_events.setdefault("hourly", []).append("alphax_crm.crm.reply_watch.check_overdue")
+scheduler_events["daily_long"].append("alphax_crm.crm.risk.refresh_all")
+scheduler_events["cron"]["15 8 * * *"] = ["alphax_crm.crm.team.send_weekly"]
+scheduler_events["cron"]["30 8 * * *"] = ["alphax_crm.crm.management.send_monthly"]

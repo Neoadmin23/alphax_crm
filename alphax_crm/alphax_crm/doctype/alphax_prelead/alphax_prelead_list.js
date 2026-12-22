@@ -17,6 +17,8 @@ frappe.listview_settings["AlphaX PreLead"] = {
 
     onload(listview) {
         listview.page.add_inner_button(__("Smart Import"), () => alphax_pick_file(listview), __("AlphaX"));
+        listview.page.add_inner_button(__("Quick Capture"), () => window.alphax_quick_capture && window.alphax_quick_capture("AlphaX PreLead"), __("AlphaX"));
+        listview.page.add_inner_button(__("My Day"), () => frappe.set_route("alphax-my-day"), __("AlphaX"));
         listview.page.add_inner_button(__("Import Logs"), () => frappe.set_route("List", "AlphaX Import Log"), __("AlphaX"));
         listview.page.add_inner_button(
             __("Ask AI"),

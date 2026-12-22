@@ -10,11 +10,16 @@
  "sort_field": "creation",
  "sort_order": "DESC",
  "track_changes": 1,
- "description": "Audit trail for every inbound Lead-capture attempt through a webhook-driven channel (website form, Meta/Google lead ads, WhatsApp) \u2014 the two things that previously created Leads with no visible record: alphax_crm.api.lead_intake.capture() and the WhatsApp handler's own lead resolution. Smart Import and manual entry already have their own visibility (import summaries, standard doc metadata) so aren't logged here.",
+ "description": "Audit trail for every inbound Lead-capture attempt through a webhook-driven channel (website form, Meta/Google lead ads, WhatsApp) — the two things that previously created Leads with no visible record: alphax_crm.api.lead_intake.capture() and the WhatsApp handler's own lead resolution. Smart Import and manual entry already have their own visibility (import summaries, standard doc metadata) so aren't logged here.",
  "field_order": [
   "naming_series",
   "channel",
   "status",
+  "intake_source",
+  "request_id",
+  "outcome",
+  "reference_doctype",
+  "reference_name",
   "column_break_head",
   "lead",
   "received_at",
@@ -41,7 +46,7 @@
    "reqd": 1,
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "options": "Website\nMeta Ads\nGoogle Ads\nWhatsApp\nAPI\nOther",
+   "options": "Website\nMeta Ads\nGoogle Ads\nWhatsApp\nAPI\nCard Scanner\nBooking Page\nQuick Capture\nOther",
    "description": "Which integration received this, not marketing attribution -- that's the Lead's own Source field."
   },
   {
@@ -51,7 +56,37 @@
    "default": "Success",
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "options": "Success\nDuplicate\nFailed"
+   "options": "Success\nUpdated\nDuplicate\nRefused\nFailed"
+  },
+  {
+   "fieldname": "intake_source",
+   "fieldtype": "Link",
+   "label": "Intake Source",
+   "options": "AlphaX Intake Source",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "request_id",
+   "fieldtype": "Data",
+   "label": "Request ID",
+   "search_index": 1
+  },
+  {
+   "fieldname": "outcome",
+   "fieldtype": "Small Text",
+   "label": "Outcome"
+  },
+  {
+   "fieldname": "reference_doctype",
+   "fieldtype": "Link",
+   "label": "Record Type",
+   "options": "DocType"
+  },
+  {
+   "fieldname": "reference_name",
+   "fieldtype": "Dynamic Link",
+   "label": "Record",
+   "options": "reference_doctype"
   },
   {
    "fieldname": "column_break_head",
@@ -81,7 +116,7 @@
    "fieldname": "contact_identifier",
    "fieldtype": "Data",
    "label": "Contact Identifier",
-   "description": "Whatever email, phone, or WhatsApp ID identified this person in the raw payload \u2014 kept even on failure, for follow-up."
+   "description": "Whatever email, phone, or WhatsApp ID identified this person in the raw payload — kept even on failure, for follow-up."
   },
   {
    "fieldname": "consent_given",

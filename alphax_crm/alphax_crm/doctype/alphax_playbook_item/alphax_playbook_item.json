@@ -1,0 +1,57 @@
+{
+ "actions": [],
+ "creation": "2026-12-13 08:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "item",
+  "required",
+  "due_in_days",
+  "help"
+ ],
+ "fields": [
+  {
+   "fieldname": "item",
+   "fieldtype": "Data",
+   "label": "Checklist Item",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 4
+  },
+  {
+   "fieldname": "required",
+   "fieldtype": "Check",
+   "label": "Required to Move On",
+   "in_list_view": 1,
+   "columns": 1,
+   "description": "The Lead cannot be moved to a later stage by hand until this is ticked (when enforcement is on)."
+  },
+  {
+   "fieldname": "due_in_days",
+   "fieldtype": "Int",
+   "label": "Due (days after entering)",
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "help",
+   "fieldtype": "Small Text",
+   "label": "How To / Why",
+   "in_list_view": 1,
+   "columns": 3
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-13 08:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "AlphaX CRM",
+ "name": "AlphaX Playbook Item",
+ "owner": "Administrator",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1,
+ "editable_grid": 1,
+ "permissions": []
+}

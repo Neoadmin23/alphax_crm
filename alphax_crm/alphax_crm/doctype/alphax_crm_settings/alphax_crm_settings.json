@@ -114,12 +114,19 @@
   "process_stage_section",
   "process_stage_guard_enabled",
   "process_stage_quotation_accepts",
+  "process_stage_quotation_trigger_states",
   "process_stage_msg_quotation_en",
   "process_stage_msg_quotation_ar",
   "process_stage_col",
   "process_stage_preview",
   "process_stage_msg_lost_quotation_en",
   "process_stage_msg_lost_quotation_ar",
+  "quotation_gate_section",
+  "quotation_requires_approved_lead",
+  "quotation_lead_approved_states",
+  "quotation_gate_col",
+  "quotation_lead_msg_en",
+  "quotation_lead_msg_ar",
   "schedule_section",
   "schedule_book_next_dates",
   "schedule_default_platform",
@@ -129,6 +136,34 @@
   "schedule_col",
   "schedule_meeting_connections",
   "schedule_default_reminders",
+  "agent_section",
+  "booking_enabled",
+  "minutes_actions_to_todo",
+  "brief_enabled",
+  "brief_minutes_before",
+  "brief_use_ai",
+  "my_day_digest_enabled",
+  "agent_col",
+  "intake_create_as",
+  "intake_merge_duplicates",
+  "intake_default_owner",
+  "intake_log_days",
+  "intake_sources_btn",
+  "sales_mgmt_section",
+  "playbooks_enabled",
+  "playbooks_enforce_required",
+  "reply_watch_enabled",
+  "reply_hours",
+  "reply_escalate_hours",
+  "stage_probabilities",
+  "sales_mgmt_col",
+  "team_weekly_email",
+  "management_pack_enabled",
+  "management_pack_ai",
+  "management_pack_recipients",
+  "management_roles",
+  "open_targets_btn",
+  "open_playbooks_btn",
   "tab_quotation",
   "wf_section",
   "approver_role",
@@ -166,6 +201,7 @@
   "ai_base_url",
   "ai_chat_path",
   "ai_model",
+  "ai_vision_model",
   "ai_api_key",
   "ai_timeout",
   "ai_fast_model",
@@ -900,6 +936,14 @@
    "description": "A user may still pick \"Quotation\" by hand (for example back from Postponed) when the Lead already has a linked quotation of this kind."
   },
   {
+   "default": "Approved",
+   "depends_on": "process_stage_guard_enabled",
+   "fieldname": "process_stage_quotation_trigger_states",
+   "fieldtype": "Small Text",
+   "label": "Quotation Workflow States That Count",
+   "description": "If your quotation approval workflow keeps the quotation as a draft (for example \"Approved\" can still be reopened for correction), list those states here, one per line. Reaching one moves the Lead to \"Quotation\" just like submitting. Leave blank to move on submission only."
+  },
+  {
    "depends_on": "process_stage_guard_enabled",
    "fieldname": "process_stage_msg_quotation_en",
    "fieldtype": "Small Text",
@@ -932,6 +976,44 @@
    "fieldname": "process_stage_msg_lost_quotation_ar",
    "fieldtype": "Small Text",
    "label": "Message: Lost Quotation Picked by Hand (Arabic)"
+  },
+  {
+   "fieldname": "quotation_gate_section",
+   "fieldtype": "Section Break",
+   "label": "Quotation Needs an Approved Lead",
+   "collapsible": 0
+  },
+  {
+   "default": "1",
+   "fieldname": "quotation_requires_approved_lead",
+   "fieldtype": "Check",
+   "label": "Allow Quotations Only for Approved Leads",
+   "description": "A quotation to a Lead (directly or through its Opportunity) cannot be created, approved or submitted until the Lead approval workflow has approved the Lead. Leads created before the workflow existed are not affected."
+  },
+  {
+   "default": "Approved",
+   "depends_on": "quotation_requires_approved_lead",
+   "fieldname": "quotation_lead_approved_states",
+   "fieldtype": "Small Text",
+   "label": "Lead Workflow States That Allow a Quotation",
+   "description": "One per line. Default: Approved."
+  },
+  {
+   "fieldname": "quotation_gate_col",
+   "fieldtype": "Column Break"
+  },
+  {
+   "depends_on": "quotation_requires_approved_lead",
+   "fieldname": "quotation_lead_msg_en",
+   "fieldtype": "Small Text",
+   "label": "Message (English)",
+   "description": "Shown when a quotation is tried for a Lead that is not approved. Use {{ lead }}, {{ lead_name }} and {{ state }}. Blank = built-in text."
+  },
+  {
+   "depends_on": "quotation_requires_approved_lead",
+   "fieldname": "quotation_lead_msg_ar",
+   "fieldtype": "Small Text",
+   "label": "Message (Arabic)"
   },
   {
    "fieldname": "schedule_section",
@@ -1208,6 +1290,12 @@
    "fieldtype": "Data",
    "label": "Model",
    "description": "Use Find Models on Server or Open Models Guide to fill this in."
+  },
+  {
+   "fieldname": "ai_vision_model",
+   "fieldtype": "Data",
+   "label": "Vision Model (photos)",
+   "description": "For reading business-card photos. Blank = the model above (it must accept images). Examples: qwen2.5vl, llava, gpt-4o-mini."
   },
   {
    "fieldname": "ai_api_key",
@@ -1742,6 +1830,182 @@
    "fieldtype": "Table",
    "label": "Notifications",
    "options": "AlphaX Email Rule"
+  },
+  {
+   "fieldname": "agent_section",
+   "fieldtype": "Section Break",
+   "label": "4.8  Booking, Minutes, Intake & My Day"
+  },
+  {
+   "fieldname": "booking_enabled",
+   "fieldtype": "Check",
+   "label": "Booking Pages",
+   "default": "1",
+   "description": "Salespeople share a link (AlphaX Booking Page) where clients pick a free time. Bookings become scheduled follow-ups on the Lead."
+  },
+  {
+   "fieldname": "minutes_actions_to_todo",
+   "fieldtype": "Check",
+   "label": "Our Action Items Become ToDos",
+   "default": "1"
+  },
+  {
+   "fieldname": "brief_enabled",
+   "fieldtype": "Check",
+   "label": "Email a Briefing Before Each Meeting",
+   "default": "1"
+  },
+  {
+   "fieldname": "brief_minutes_before",
+   "fieldtype": "Int",
+   "label": "Briefing Minutes Before",
+   "default": "60",
+   "depends_on": "brief_enabled"
+  },
+  {
+   "fieldname": "brief_use_ai",
+   "fieldtype": "Check",
+   "label": "Add AI Talking Points to Briefings",
+   "default": "1",
+   "depends_on": "brief_enabled",
+   "description": "Only when AlphaX AI is switched on (tab 7)."
+  },
+  {
+   "fieldname": "my_day_digest_enabled",
+   "fieldtype": "Check",
+   "label": "Morning Email: My Day (07:30, working days)",
+   "default": "1"
+  },
+  {
+   "fieldname": "agent_col",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "intake_create_as",
+   "fieldtype": "Select",
+   "label": "New Inbound Leads Are Created As",
+   "options": "AlphaX PreLead\nLead",
+   "default": "AlphaX PreLead",
+   "description": "For booking pages and Quick Capture, and intake sources without their own choice."
+  },
+  {
+   "fieldname": "intake_merge_duplicates",
+   "fieldtype": "Check",
+   "label": "Merge Returning Contacts",
+   "default": "1",
+   "description": "Same email or mobile as an existing Lead / PreLead: add to it instead of creating a duplicate."
+  },
+  {
+   "fieldname": "intake_default_owner",
+   "fieldtype": "Link",
+   "label": "Default Owner for Inbound Leads",
+   "options": "User"
+  },
+  {
+   "fieldname": "intake_log_days",
+   "fieldtype": "Int",
+   "label": "Keep Intake Log (days)",
+   "default": "180"
+  },
+  {
+   "fieldname": "intake_sources_btn",
+   "fieldtype": "Button",
+   "label": "Intake Sources (API keys)"
+  },
+  {
+   "fieldname": "sales_mgmt_section",
+   "fieldtype": "Section Break",
+   "label": "4.9  Playbooks, Replies, Risk, Targets & Cockpits"
+  },
+  {
+   "fieldname": "playbooks_enabled",
+   "fieldtype": "Check",
+   "label": "Stage Playbooks",
+   "default": "1",
+   "description": "Checklist per Lead stage (AlphaX Stage Playbook), shown on the Lead and in My Day."
+  },
+  {
+   "fieldname": "playbooks_enforce_required",
+   "fieldtype": "Check",
+   "label": "Required Items Block Moving On",
+   "default": "0",
+   "depends_on": "playbooks_enabled",
+   "description": "A salesperson cannot move a Lead to a later stage by hand until the stage's required items are ticked. Postponed and Lost are always allowed."
+  },
+  {
+   "fieldname": "reply_watch_enabled",
+   "fieldtype": "Check",
+   "label": "Watch Client Emails for a Reply",
+   "default": "1"
+  },
+  {
+   "fieldname": "reply_hours",
+   "fieldtype": "Float",
+   "label": "Alert the Owner After (business hours)",
+   "default": "4",
+   "depends_on": "reply_watch_enabled"
+  },
+  {
+   "fieldname": "reply_escalate_hours",
+   "fieldtype": "Float",
+   "label": "Tell the Manager After (business hours)",
+   "default": "8",
+   "depends_on": "reply_watch_enabled"
+  },
+  {
+   "fieldname": "stage_probabilities",
+   "fieldtype": "Small Text",
+   "label": "Win Probability by Stage (%)",
+   "default": "Lead: 5\nInterested: 10\nQualified lead: 25\nQuotation: 50\nPostponed: 15\nContract Under Signing: 80",
+   "description": "One per line, Stage: percent. Used for the weighted pipeline and the forecast."
+  },
+  {
+   "fieldname": "sales_mgmt_col",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "team_weekly_email",
+   "fieldtype": "Check",
+   "label": "Weekly Team Summary to Sales Managers",
+   "default": "1",
+   "description": "First working day of the week, 08:15."
+  },
+  {
+   "fieldname": "management_pack_enabled",
+   "fieldtype": "Check",
+   "label": "Monthly Management Pack",
+   "default": "1",
+   "description": "First working day of the month, 08:30: last month's results, targets, quarter outlook, sources, losses."
+  },
+  {
+   "fieldname": "management_pack_ai",
+   "fieldtype": "Check",
+   "label": "Add an AI Summary to the Pack",
+   "default": "1",
+   "depends_on": "management_pack_enabled"
+  },
+  {
+   "fieldname": "management_pack_recipients",
+   "fieldtype": "Small Text",
+   "label": "Pack Recipients",
+   "depends_on": "management_pack_enabled",
+   "description": "Emails, one per line. Blank = all Sales Managers."
+  },
+  {
+   "fieldname": "management_roles",
+   "fieldtype": "Small Text",
+   "label": "Extra Roles for the Management Cockpit",
+   "description": "One role per line (Sales Managers and System Managers always have access)."
+  },
+  {
+   "fieldname": "open_targets_btn",
+   "fieldtype": "Button",
+   "label": "Sales Targets"
+  },
+  {
+   "fieldname": "open_playbooks_btn",
+   "fieldtype": "Button",
+   "label": "Stage Playbooks"
   }
  ],
  "index_web_pages_for_search": 1,

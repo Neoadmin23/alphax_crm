@@ -1,0 +1,310 @@
+{
+ "actions": [],
+ "creation": "2026-12-13 08:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "slug",
+  "enabled",
+  "user",
+  "column_break_head",
+  "page_title",
+  "intro",
+  "page_url",
+  "team_section",
+  "page_type",
+  "members",
+  "column_break_team",
+  "check_calendars",
+  "meeting_section",
+  "platform",
+  "create_online_meeting",
+  "location",
+  "column_break_meeting",
+  "time_zone",
+  "durations",
+  "availability_section",
+  "hours",
+  "rules_section",
+  "minimum_notice_hours",
+  "buffer_minutes",
+  "slot_step_minutes",
+  "column_break_rules",
+  "horizon_days",
+  "max_per_day",
+  "skip_holidays",
+  "block_leave",
+  "column_break_rules2",
+  "allow_reschedule",
+  "change_notice_hours",
+  "ask_phone",
+  "ask_company",
+  "off_section",
+  "off_message"
+ ],
+ "fields": [
+  {
+   "fieldname": "slug",
+   "fieldtype": "Data",
+   "label": "Link Name",
+   "reqd": 1,
+   "unique": 1,
+   "description": "Part of the link: /book?p=<link name>. Letters, numbers and dashes."
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Accept Bookings",
+   "default": "1",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "label": "Owner / Salesperson",
+   "options": "User",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "Personal page: whose calendar. Team page: who manages the page."
+  },
+  {
+   "fieldname": "column_break_head",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "page_title",
+   "fieldtype": "Data",
+   "label": "Page Title",
+   "description": "Shown to the visitor. Blank = \"Book a meeting with <name>\"."
+  },
+  {
+   "fieldname": "intro",
+   "fieldtype": "Small Text",
+   "label": "Introduction"
+  },
+  {
+   "fieldname": "page_url",
+   "fieldtype": "Data",
+   "label": "Booking Link",
+   "read_only": 1
+  },
+  {
+   "fieldname": "team_section",
+   "fieldtype": "Section Break",
+   "label": "Who Takes the Meetings"
+  },
+  {
+   "fieldname": "page_type",
+   "fieldtype": "Select",
+   "label": "Page Type",
+   "options": "Personal\nTeam: next free person\nTeam: everyone together",
+   "default": "Personal",
+   "description": "Next free person: the visitor sees a time when any member is free; the meeting goes to the free member with the fewest upcoming bookings. Everyone together: only times when all members are free; all attend."
+  },
+  {
+   "fieldname": "members",
+   "fieldtype": "Table",
+   "label": "Members",
+   "options": "AlphaX Booking Member",
+   "depends_on": "eval:doc.page_type!='Personal'"
+  },
+  {
+   "fieldname": "column_break_team",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "check_calendars",
+   "fieldtype": "Check",
+   "label": "Also Check Outlook / Google Calendars",
+   "default": "0",
+   "description": "Busy times in each person's Microsoft 365 or Google Workspace calendar are blocked too. Uses the Teams or Google Meet connection (AlphaX Meeting Connection); Microsoft needs the Calendars.Read application permission."
+  },
+  {
+   "fieldname": "meeting_section",
+   "fieldtype": "Section Break",
+   "label": "Meeting"
+  },
+  {
+   "fieldname": "platform",
+   "fieldtype": "Select",
+   "label": "Platform",
+   "options": "Microsoft Teams\nZoom\nGoogle Meet\nWebex\nCall\nOn-site Visit\nOther",
+   "default": "Microsoft Teams"
+  },
+  {
+   "fieldname": "create_online_meeting",
+   "fieldtype": "Check",
+   "label": "Create Online Meeting",
+   "default": "1",
+   "description": "Uses the meeting connection for the platform (Teams, Zoom, Meet, Webex) to create the join link."
+  },
+  {
+   "fieldname": "location",
+   "fieldtype": "Data",
+   "label": "Location / Meeting Link",
+   "description": "For a visit, or a fixed meeting link when no online meeting is created."
+  },
+  {
+   "fieldname": "column_break_meeting",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "time_zone",
+   "fieldtype": "Data",
+   "label": "Time Zone",
+   "description": "Your working hours are in this zone. Blank = system time zone (Asia/Riyadh). Visitors see times in their own zone."
+  },
+  {
+   "fieldname": "durations",
+   "fieldtype": "Table",
+   "label": "Meeting Types",
+   "options": "AlphaX Booking Duration"
+  },
+  {
+   "fieldname": "availability_section",
+   "fieldtype": "Section Break",
+   "label": "Working Hours"
+  },
+  {
+   "fieldname": "hours",
+   "fieldtype": "Table",
+   "label": "Hours",
+   "options": "AlphaX Booking Hours",
+   "description": "Blank = the CRM business days and hours (Settings)."
+  },
+  {
+   "fieldname": "rules_section",
+   "fieldtype": "Section Break",
+   "label": "Rules"
+  },
+  {
+   "fieldname": "minimum_notice_hours",
+   "fieldtype": "Int",
+   "label": "Minimum Notice (hours)",
+   "default": "4"
+  },
+  {
+   "fieldname": "buffer_minutes",
+   "fieldtype": "Int",
+   "label": "Gap Between Meetings (minutes)",
+   "default": "15"
+  },
+  {
+   "fieldname": "slot_step_minutes",
+   "fieldtype": "Int",
+   "label": "Start Times Every (minutes)",
+   "default": "30"
+  },
+  {
+   "fieldname": "column_break_rules",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "horizon_days",
+   "fieldtype": "Int",
+   "label": "Bookable Days Ahead",
+   "default": "21"
+  },
+  {
+   "fieldname": "max_per_day",
+   "fieldtype": "Int",
+   "label": "Max Bookings per Day",
+   "default": "6",
+   "description": "0 = no limit"
+  },
+  {
+   "fieldname": "skip_holidays",
+   "fieldtype": "Check",
+   "label": "Skip Holidays and Non-working Days",
+   "default": "1"
+  },
+  {
+   "fieldname": "block_leave",
+   "fieldtype": "Check",
+   "label": "Block Approved Leave",
+   "default": "1"
+  },
+  {
+   "fieldname": "column_break_rules2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "allow_reschedule",
+   "fieldtype": "Check",
+   "label": "Let Visitors Reschedule or Cancel",
+   "default": "1"
+  },
+  {
+   "fieldname": "change_notice_hours",
+   "fieldtype": "Int",
+   "label": "Latest Change (hours before)",
+   "default": "12",
+   "depends_on": "allow_reschedule"
+  },
+  {
+   "fieldname": "ask_phone",
+   "fieldtype": "Check",
+   "label": "Ask for Mobile",
+   "default": "1"
+  },
+  {
+   "fieldname": "ask_company",
+   "fieldtype": "Check",
+   "label": "Ask for Company",
+   "default": "1"
+  },
+  {
+   "fieldname": "off_section",
+   "fieldtype": "Section Break",
+   "label": "When Not Accepting Bookings"
+  },
+  {
+   "fieldname": "off_message",
+   "fieldtype": "Small Text",
+   "label": "Message",
+   "description": "Shown while Accept Bookings is off. {name} = your name."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-13 08:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "AlphaX CRM",
+ "name": "AlphaX Booking Page",
+ "owner": "Administrator",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "Sales Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "Sales User",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "if_owner": 1
+  }
+ ],
+ "autoname": "field:slug",
+ "naming_rule": "By fieldname",
+ "title_field": "slug",
+ "show_title_field_in_link": 0
+}

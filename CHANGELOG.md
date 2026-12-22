@@ -1,3 +1,159 @@
+# 0.54.0 — Covers the whole sales job: agent, supervisor, management
+
+## For the salesperson
+- **Stage playbooks** (AlphaX Stage Playbook): goal, guidance and a checklist for each Lead stage. The checklist appears
+  on the Lead (Playbook panel) as soon as it enters the stage, including stages set by the process. Items can have a due
+  date (shown in My Day) and can be **required**; with Settings 4.9 enforcement on, a Lead cannot be moved by hand to a later
+  stage until its required items are ticked (Postponed and Lost are always allowed). Starter playbooks for every stage are
+  installed once; enforcement starts **off**.
+- **Client emails never wait unanswered** (AlphaX Reply Watch): a client email on a Lead / Opportunity / PreLead starts a
+  clock in business hours; any reply email or logged follow-up stops it. The owner is alerted after 4 hours, the manager
+  after 8 (configurable). "No reply needed" closes it by hand. Shown in My Day.
+- **Deal risk** on every open Lead: 0-100 score with plain reasons (idle days, stage over SLA, no next step, quotation
+  expiring/expired, client late on a promise, unanswered email, closing date passed). Red/orange note on the Lead.
+- **Business-card photos**: Quick Capture reads a card photo with AlphaX AI (set a vision model in Settings 7.1); the photo
+  is kept on the record. The AI engine now accepts images (OpenAI-compatible and Ollama).
+- **Team booking pages**: "next free person" (any member free; the meeting goes to the free member with the fewest
+  upcoming bookings) or "everyone together" (only times all members are free; all attend).
+- **Real calendars**: booking pages can also block busy times from people's Microsoft 365 or Google Workspace calendars,
+  using the existing Teams / Google Meet connection (only start/end are read; a connection error never takes booking down).
+- My Day gains "Client emails waiting for your reply" and "Checklist items due".
+
+## For the supervisor / sales manager
+- **Team Cockpit** (AlphaX menu, workspace): per salesperson the pipeline and weighted value, month-to-date won vs target,
+  7-day activity (follow-ups, emails, meetings), overdue tasks, missing minutes, late action items, high-risk deals,
+  unanswered emails and median reply time. Lists of deals at risk, approvals waiting (Leads and Quotations), unanswered
+  client emails and unassigned leads. **Reassign**, **Nudge** and **Coach** (note on the Lead + optional ToDo) in one click.
+  "My direct reports only" uses Employee > Reports To.
+- **Weekly team summary** to Sales Managers on the first working day of the week.
+
+## For management
+- **Sales targets** (AlphaX Sales Target): per salesperson or team, by year, quarter or month (month beats quarter beats year);
+  won value, deals won and new leads.
+- **Management Cockpit**: won value vs target and the previous period, attainment by salesperson, win rate, sales cycle,
+  average deal, new leads, open and weighted pipeline, value at high risk, client email reply time; **quarter outlook**
+  (won so far + Commit / Best case / Pipeline weighted, projection, projected attainment, coverage of the remaining target);
+  12-month won vs target chart; stage entries; sources (leads, wins, value, win rate); loss reasons; biggest open deals.
+  **AI summary** and **Email me this report**.
+- **Monthly management pack** emailed on the first working day of each month (last month's results, people, quarter outlook,
+  sources, losses), with an optional AI summary. Recipients in Settings 4.9 (default: Sales Managers).
+- Win probability per stage is editable (Settings 4.9) and drives the weighted pipeline and forecast.
+
+## Settings & health
+- AlphaX CRM Settings ▸ **4.9 Playbooks, Replies, Risk, Targets & Cockpits**; Settings 7.1 **Vision Model**.
+- Health Check: targets for this year, playbooks, risk fields, calendar reading errors, and the new background jobs.
+- Workspace: My Day, Team Cockpit and Management Cockpit shortcuts.
+
+# 0.53.0 — Booking pages, meeting minutes, smarter lead intake, My Day
+
+Built around how a salesperson actually works a day: plan it, meet prepared, record what was agreed,
+never lose a lead, and let clients book you without email ping-pong.
+
+## Booking pages (AlphaX Booking Page)
+- Each salesperson has a link (`/book?p=<name>`) where clients pick a free time. One click from My Day creates it.
+- Free times respect working hours (own hours, or the CRM business days), minimum notice, gap between meetings,
+  days ahead, a daily cap, holidays / non-working days, approved leave (HRMS), and every meeting already in the CRM
+  (including repeating ones) plus Desk Events. Visitors see free times only, never what you are busy with.
+- **Follow-up ▸ Send Booking Link** on a Lead / PreLead / Opportunity: a personal, signed link with the client's
+  details already filled in; the meeting lands on that record.
+- A booking becomes an AlphaX Follow-up Schedule: Teams / Zoom / Meet / Webex link, calendar invitation, reminders,
+  Event and next follow-up date all as usual. Strangers are matched to an existing Lead by email or mobile, otherwise
+  a PreLead is created. The visitor gets a private link to reschedule or cancel (within your notice rules); you get a
+  notification and a timeline note.
+- Page in Arabic and English, times in the visitor's own time zone, rate-limited, bot trap.
+
+## Meeting minutes, action items, expenses
+- On every scheduled follow-up: **Minutes & Action Items** (also from My Day). Minutes, decisions, action items for
+  **us** or the **client** with owner and due date, and expenses (travel, fuel, food, lodging…) with a total.
+- **Draft with AI**: type quick notes in any language (or use the captured transcript / summary); AI drafts minutes,
+  decisions and action items for you to check. Nothing is saved until you save.
+- Our action items become **ToDos** on the Lead; closing either closes the other.
+- Client commitments are tracked: due or overdue ones remind the Lead owner once a day.
+- **Save & Send** emails the minutes to the attendees (client optional) and logs them on the Lead timeline.
+  Saving minutes for a past one-off meeting marks it Completed.
+
+## Lead intake engine
+- One engine for the intake API, booking pages and Quick Capture: returning contacts (same email, or same mobile in
+  any format) are **merged, not duplicated**; only empty fields are filled, staff edits are never overwritten, and the
+  owner is told the contact came back.
+- **AlphaX Intake Source**: one API key per source (website, ads, card scanner, Zapier/Make), optional HMAC signature,
+  PreLead or Lead, round-robin owners, notify owner, retry-safe `request_id`, attachments (e.g. card photos), test
+  command. Endpoint: `alphax_crm.api.lead_intake.submit`. The existing `capture` endpoint and token keep working and
+  now get duplicate matching too.
+- Every request, accepted or refused, is logged in AlphaX Lead Initiation with the reason in plain words.
+- **Quick Capture** (Lead and PreLead lists, My Day): paste an email signature, card text or WhatsApp message;
+  AlphaX reads the details (AI when on, rules otherwise), warns if the person already exists, and saves.
+
+## My Day
+- **My Day** page (Lead / PreLead list ▸ AlphaX ▸ My Day): today's meetings with Join / Briefing / Minutes, meetings
+  still missing minutes, CRM tasks due or overdue, actions you owe, what clients promised, new leads nobody has
+  contacted yet.
+- **Morning email** at 07:30 on working days with the same plan.
+- **Briefing before each meeting** (default 60 minutes): who they are, stage, open quotations, open commitments,
+  recent follow-ups, last meeting's minutes, plus AI talking points when AI is on.
+
+## Settings & health
+- AlphaX CRM Settings ▸ **4.8 Booking, Minutes, Intake & My Day**.
+- Health Check ▸ **Booking, Minutes & Intake**: outgoing email, salespeople without a booking page, intake refusals,
+  overdue action items, meetings without minutes, background jobs.
+
+# 0.52.3 — Lead approval workflow corrected and simplified
+
+**Lead Approval -CRM: 6 states / 17 transitions → 5 states / 10 transitions, same control.**
+
+Corrected:
+- Draft → "Direct Approval" (Sales User) sent Leads for approval **without the data-quality check** (≥ 95). Every route
+  into Pending Approval or Approved now passes it.
+- "Direct Approval" meant two different things (send for approval / approve) depending on the role. One name per action now.
+- Removed rows that did nothing useful: Draft → Reopen for Correction; Draft → Approved twice for the Sales Manager;
+  Draft → Confirm Cancellation (bypassing its own request step).
+
+Simplified:
+- Cancellation is one Sales Manager action, **Cancel Lead**, from any open state. The Request Cancellation /
+  Pending Cancellation / Confirm Cancellation / Keep Lead round trip is gone.
+- Returned for Correction → Approve (manager approving without the correction being resubmitted) removed.
+
+Applying it: **AlphaX CRM Settings → Health Check → "Lead approval workflow" → Fix** (System Manager). Leads waiting in
+Pending Cancellation move to Pending Approval with a timeline note, so the manager decides there. Users with Sales User
+but not CRM Initiator are listed (they used the old Sales User row to send Leads for approval). The definition is
+also shipped as `setup/data/Lead_Approval_CRM_simplified.json`. New sites get the simplified workflow.
+
+# 0.52.2 — Quotations only for approved Leads
+
+A quotation can no longer be made for a Lead that the **Lead Approval -CRM** workflow has not approved
+(Draft, Pending Approval, Returned for Correction, Pending Cancellation, Cancelled).
+
+- **Blocked on the server** (forms, list, imports by users, REST, the Lead's *Create → Quotation*): when the quotation
+  is **created**, when its **Lead is changed**, when it moves to an **approved quotation workflow state**, and when it is
+  **submitted**. Covers Quotation To = Lead and quotations made from an Opportunity of a Lead. Quotations to a
+  Customer are not affected.
+- **Told at once, in Arabic and English:** *Create → Quotation* on an unapproved Lead shows the message instead of
+  opening a quotation that cannot be saved; choosing such a Lead on a quotation shows it immediately and puts a red
+  note on the form.
+- **Settings → 4.6 → Quotation Needs an Approved Lead:** on/off (on by default), which Lead workflow states allow a
+  quotation (default `Approved`), and both messages (blank = built-in text; *Preview Messages* shows all three).
+- **Old Leads:** Leads created before the Lead workflow existed (blank state) are not blocked. A new Lead with a blank
+  state counts as Draft.
+- **Existing quotations made too early:** Health Check lists open quotations whose Lead is still not approved. They
+  stay as they are but cannot be approved or submitted until the Lead is approved. The 0.52.1 stage catch-up skips
+  these Leads (they move to "Quotation" once approved and the quotation is approved/submitted).
+
+# 0.52.1 — Lead Stage moves to "Quotation" when the quotation is approved
+
+**Problem:** the Lead stayed at "Qualified lead" after its quotation was approved. The quotation approval
+workflow's **Approved** state keeps the quotation as a draft (it can still be *Reopened for Correction*),
+so it is never *submitted* and the submit rule never ran.
+
+**Fixed:**
+- **Settings → 4.6 → Quotation Workflow States That Count** (default `Approved`): when a quotation reaches one of
+  these workflow states, the Lead moves to "Quotation" exactly as on submission (Lead Status follows, logged on
+  the timeline and in the stage log). Submitting still moves it as before. Leads already past Quotation
+  (Postponed, Contract Under Signing, Won, Lost…) are never pulled back.
+- **Manual "Quotation" pick** now also accepts a quotation approved through the workflow, so the pop-up no longer
+  blocks a Lead whose quotation is approved but not submitted. Default message text updated to "approved or submitted".
+- **Repair:** Leads already stuck (approved/submitted quotation but stage still earlier) are moved on
+  `bench migrate`, by an hourly catch-up job, and by **Health Check → "Leads at Quotation…" → Fix**.
+
 # 0.52.0 — Meeting record: real start / end, who joined, recordings, transcript; invitations on the timeline
 
 **Already captured before this release:** logged follow-ups and calls on the record's timeline, and the

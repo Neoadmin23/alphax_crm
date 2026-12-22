@@ -39,7 +39,7 @@ def run_health_check():
 	frappe.only_for(("System Manager", "Sales Manager"))
 	settings = get_settings()
 	checks = []
-	for fn in (_runtime, _configuration, _data, _followups, _ai):
+	for fn in (_runtime, _configuration, _data, _followups, _agent, _ai):
 		try:
 			checks += fn(settings)
 		except Exception as e:
@@ -122,6 +122,35 @@ def _configuration(settings):
 		_("The approved transitions apply to all sales and manager roles.")))
 	out.append(_c("Configuration", _("Stage protection from ERPNext core"), "ok" if cint(settings.get("protect_lead_stage", 1)) else "warn",
 		_("Without it, a submitted quotation or a new Customer silently resets the Lead Stage")))
+	try:
+		behind = workflow.leads_behind_quotation(settings, limit=50)
+	except Exception:
+		behind = []
+	try:
+		from alphax_crm.setup.lead_workflow import review
+
+		wf_issues = review()
+	except Exception:
+		wf_issues = []
+	out.append(_c("Configuration", _("Lead approval workflow"), "warn" if wf_issues else "ok",
+		("; ".join(wf_issues) + ". " + _("Fix applies the simplified workflow (5 states, 10 transitions).")) if wf_issues
+		else _("Clear: every route to approval passes the data-quality check"), fix="lead_workflow" if wf_issues else None,
+		count=len(wf_issues)))
+	try:
+		from alphax_crm.crm.process_stages import gate_enabled, quotations_for_unapproved_leads
+
+		gate = gate_enabled(settings)
+		early = quotations_for_unapproved_leads(settings)
+	except Exception:
+		gate, early = True, []
+	out.append(_c("Configuration", _("Quotations only for approved Leads"), "ok" if gate and not early else "warn",
+		(_("{0} open quotations were made before their Lead was approved: {1}. They cannot be approved or submitted "
+			"until the Lead is approved.").format(len(early), ", ".join(f"{q} ({l})" for q, l in early[:10])) if early
+		else _("On")) if gate else _("Off: quotations can be made for Leads that are not approved."), count=len(early)))
+	out.append(_c("Configuration", _("Leads at \"Quotation\" when their quotation is approved"), "warn" if behind else "ok",
+		_("{0} Leads are still before \"Quotation\" although a quotation for them is approved/submitted: {1}. Click Fix.").format(
+			len(behind), ", ".join(l for l, _q in behind[:10])) if behind else _("All in line"),
+		fix="quotation_stages" if behind else None, count=len(behind)))
 
 	from alphax_crm.setup.install import _default_stage_sla_rules, missing_default_sla_rules
 
@@ -235,6 +264,74 @@ def _data(settings):
 
 
 # ------------------------------------------------------------------------------- follow-ups (0.50)
+def _agent(settings):
+	"""0.53: booking pages, minutes & action items, intake, My Day."""
+	out = []
+	area = _("Booking, Minutes & Intake")
+	if not frappe.db.exists("DocType", "AlphaX Booking Page") or not frappe.get_meta("AlphaX Follow-up Schedule").has_field("actions"):
+		return [_c(area, _("0.53 tables"), "fail", _("Run bench migrate."))]
+	outgoing = frappe.db.exists("Email Account", {"enable_outgoing": 1, "default_outgoing": 1}) or frappe.db.exists(
+		"Email Account", {"enable_outgoing": 1})
+	out.append(_c(area, _("Outgoing email"), "ok" if outgoing else "fail",
+		_("Invitations, minutes, briefings and the morning email can go out") if outgoing
+		else _("No outgoing Email Account: invitations, minutes and briefings cannot be sent.")))
+	pages = frappe.get_all("AlphaX Booking Page", filters={"enabled": 1}, pluck="user")
+	sellers = set(frappe.get_all("Lead", filters={"lead_owner": ["is", "set"], "status": ["not in", ["Converted", "Do Not Contact"]]},
+		pluck="lead_owner", distinct=True))
+	without = sorted(u for u in sellers - set(pages) if frappe.db.get_value("User", u, "enabled"))
+	out.append(_c(area, _("Booking pages"), "ok" if not without else "info",
+		_("{0} active").format(len(pages)) + ((". " + _("Salespeople without one: {0}. Each can create it from My Day in one click.").format(
+			", ".join(without[:8]))) if without else ""), count=len(without)))
+	since = frappe.utils.add_days(frappe.utils.now_datetime(), -7)
+	bad = frappe.db.count("AlphaX Lead Initiation", {"status": ["in", ["Failed", "Refused"]], "creation": [">=", since]})
+	ok = frappe.db.count("AlphaX Lead Initiation", {"status": ["in", ["Success", "Updated", "Duplicate"]], "creation": [">=", since]})
+	out.append(_c(area, _("Lead intake, last 7 days"), "warn" if bad else "ok",
+		_("{0} received, {1} refused or failed (see AlphaX Lead Initiation for the reason)").format(ok + bad, bad), count=bad))
+	if settings.get("intake_token") and not frappe.db.count("AlphaX Intake Source", {"enabled": 1}):
+		out.append(_c(area, _("Intake keys"), "info", _("Integrations use the single shared token. Give each source its own key "
+			"(AlphaX Intake Source) so one can be switched off without breaking the others.")))
+	today = frappe.utils.getdate()
+	late_client = frappe.db.sql("""select count(*) from `tabAlphaX Meeting Action` where parenttype='AlphaX Follow-up Schedule'
+		and side='Client' and status='Open' and due_date < %s""", (today,))[0][0]
+	late_ours = frappe.db.sql("""select count(*) from `tabAlphaX Meeting Action` where parenttype='AlphaX Follow-up Schedule'
+		and side='Us' and status='Open' and due_date < %s""", (today,))[0][0]
+	out.append(_c(area, _("Overdue action items"), "warn" if late_ours else "ok",
+		_("Ours: {0} · Client promised: {1}").format(late_ours, late_client), count=late_ours + late_client))
+	no_minutes = frappe.db.sql("""select count(*) from `tabAlphaX Follow-up Schedule` where repeat='Does not repeat'
+		and status in ('Scheduled','Completed') and end_datetime between %s and %s and ifnull(minutes,'')=''
+		and ifnull(completed_follow_up,'')='' and platform not in ('Email','WhatsApp')""", (since, frappe.utils.now_datetime()))[0][0]
+	out.append(_c(area, _("Meetings without minutes, last 7 days"), "info" if no_minutes else "ok", str(no_minutes), count=no_minutes))
+	# 0.54
+	if frappe.db.exists("DocType", "AlphaX Sales Target"):
+		year = frappe.utils.getdate().year
+		has_target = frappe.db.exists("AlphaX Sales Target", {"year": year})
+		out.append(_c(area, _("Sales targets {0}").format(year), "ok" if has_target else "info",
+			_("Set") if has_target else _("No targets for this year: attainment and coverage show as \"not set\". Add them in AlphaX Sales Target.")))
+	if frappe.db.exists("DocType", "AlphaX Stage Playbook"):
+		n = frappe.db.count("AlphaX Stage Playbook", {"enabled": 1})
+		out.append(_c(area, _("Stage playbooks"), "ok" if n else "info", _("{0} active").format(n) if n else _("None yet")))
+	if not frappe.get_meta("Lead").has_field("alphax_risk_score"):
+		out.append(_c(area, _("Deal risk fields on Lead"), "fail", _("Run bench migrate.")))
+	try:
+		from alphax_crm.crm.calendar_busy import last_error
+
+		err = last_error()
+		if frappe.db.count("AlphaX Booking Page", {"check_calendars": 1, "enabled": 1}):
+			out.append(_c(area, _("Outlook / Google calendar reading"), "warn" if err else "ok",
+				(_("Last error: {0}. Booking pages use CRM meetings only until it is fixed.").format(frappe.utils.escape_html(err)))
+				if err else _("Working")))
+	except Exception:
+		pass
+	for method, label in (("alphax_crm.crm.my_day.send_briefs", _("Briefing job")),
+			("alphax_crm.crm.my_day.send_morning_digest", _("Morning email job")),
+			("alphax_crm.crm.reply_watch.check_overdue", _("Reply-watch job")),
+			("alphax_crm.crm.risk.refresh_all", _("Deal-risk job")),
+			("alphax_crm.crm.management.send_monthly", _("Monthly pack job"))):
+		job = frappe.db.exists("Scheduled Job Type", {"method": method})
+		out.append(_c(area, label, "ok" if job else "fail", _("Scheduled") if job else _("Not scheduled: run bench migrate.")))
+	return out
+
+
 def _followups(settings):
 	"""Follow-ups live on the Lead: linked, booked with reminders, and the reminder job actually running."""
 	out = []
@@ -473,6 +570,18 @@ def apply_fix(fix):
 		from alphax_crm.crm.followup_hub import book_open_next_dates
 
 		book_open_next_dates()
+	elif fix == "quotation_stages":
+		workflow.reconcile_quotation_stages()
+	elif fix == "lead_workflow":
+		from alphax_crm.setup.lead_workflow import apply_simplified
+
+		result = apply_simplified()
+		if result.get("moved_from_pending_cancellation"):
+			frappe.msgprint(_("Moved to Pending Approval (were Pending Cancellation): {0}").format(
+				", ".join(result["moved_from_pending_cancellation"])))
+		if result.get("users_without_submit"):
+			frappe.msgprint(_("These users have Sales User but not CRM Initiator, so they can no longer send Leads for "
+				"approval. Give them the CRM Initiator role if they should: {0}").format(", ".join(result["users_without_submit"])))
 	elif fix == "clear_autofill":
 		bad = _autofill_suspects(settings)
 		for f in bad:

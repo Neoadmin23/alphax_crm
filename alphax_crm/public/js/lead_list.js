@@ -23,6 +23,13 @@
                     : frappe.msgprint(__("AlphaX CRM was updated. Press Ctrl + Shift + R to reload.")),
                 __("AlphaX")
             );
+            listview.page.add_inner_button(__("Quick Capture"), () => typeof window.alphax_quick_capture === "function"
+                ? window.alphax_quick_capture("Lead") : frappe.msgprint(__("AlphaX CRM was updated. Press Ctrl + Shift + R to reload.")), __("AlphaX"));
+            listview.page.add_inner_button(__("My Day"), () => frappe.set_route("alphax-my-day"), __("AlphaX"));
+            if (frappe.user.has_role("Sales Manager") || frappe.user.has_role("System Manager")) {
+                listview.page.add_inner_button(__("Team Cockpit"), () => frappe.set_route("alphax-team"), __("AlphaX"));
+                listview.page.add_inner_button(__("Management Cockpit"), () => frappe.set_route("alphax-management"), __("AlphaX"));
+            }
         },
         get_indicator(doc) {
             // Postponed Leads: grey while waiting, orange when due today, red when overdue with no activity.

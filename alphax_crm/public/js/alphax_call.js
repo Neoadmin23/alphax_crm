@@ -153,6 +153,9 @@ window.alphax_followup_menu = function (frm) {
     frm.add_custom_button(__("Log Follow-up"), () => window.alphax_log_followup(frm), g);
     frm.add_custom_button(__("Log a Call"), () => window.alphax_log_call(frm), g);
     frm.add_custom_button(__("Show Follow-ups"), () => window.alphax_show_followups && window.alphax_show_followups(frm), g);
+    if (typeof window.alphax_send_booking_link === "function") {
+        frm.add_custom_button(__("Send Booking Link"), () => window.alphax_send_booking_link(frm), g);
+    }
     frm.add_custom_button(__("Schedule Follow-up"), () => window.alphax_schedule_followup(frm), g);
     if (typeof window.alphax_render_followups === "function") {
         try { window.alphax_render_followups(frm); } catch (e) { console.error("AlphaX CRM: follow-ups panel failed", e); }
